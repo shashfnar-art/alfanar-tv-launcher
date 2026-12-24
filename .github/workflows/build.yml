@@ -1,4 +1,4 @@
-.name: Build Alfanar TV
+name: Build Alfanar TV
 on: [push, workflow_dispatch]
 permissions: {contents: write}
 jobs:
