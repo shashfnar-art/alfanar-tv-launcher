@@ -21,12 +21,27 @@ jobs:
           include ':app'
           EOF1
           cat > build.gradle <<'EOF2'
-          buildscript{repositories{google();mavenCentral()}dependencies{classpath 'com.android.tools.build:gradle:8.5.2'}}
-          allprojects{repositories{google();mavenCentral()}}
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+          }
+          allprojects {
+              repositories { google(); mavenCentral() }
+          }
           EOF2
           cat > app/build.gradle <<'EOF3'
           apply plugin: 'com.android.application'
-          android{namespace 'com.alfanar.launcher';compileSdk 34;defaultConfig{applicationId 'com.alfanar.launcher';minSdk 21;targetSdk 34;versionCode 1;versionName '1.0'}}
+          android {
+              namespace 'com.alfanar.launcher'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.alfanar.launcher'
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
           EOF3
           cat > app/src/main/AndroidManifest.xml <<'EOF4'
           <?xml version="1.0" encoding="utf-8"?>
@@ -121,7 +136,9 @@ jobs:
             public void onBackPressed(){}
           }
           EOF5
-          gradle assembleDebug --no-daemon
+          curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle.zip
+          ./gradle-8.7/bin/gradle assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
