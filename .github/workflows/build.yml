@@ -18,11 +18,11 @@ jobs:
           EOF1
           cat > build.gradle <<'EOF2'
           buildscript {
-              repositories { google(); mavenCentral() }
+              repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
               dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
           }
           allprojects {
-              repositories { google(); mavenCentral() }
+              repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }; mavenCentral() }
           }
           EOF2
           cat > app/build.gradle <<'EOF3'
@@ -34,8 +34,8 @@ jobs:
                   applicationId 'com.alfanar.launcher'
                   minSdk 21
                   targetSdk 34
-                  versionCode 5
-                  versionName '5.0'
+                  versionCode 6
+                  versionName '6.0'
               }
           }
           EOF3
@@ -72,7 +72,7 @@ jobs:
           clock=tv("",20,Color.WHITE);clock.setTypeface(null,Typeface.BOLD);top.addView(clock,new LinearLayout.LayoutParams(dp(110),-2));
           net=new Button(this);net.setText("📶 الشبكة");net.setAllCaps(false);net.setTextSize(15);net.setTextColor(Color.WHITE);net.setBackground(focusBg());top.addView(net,new LinearLayout.LayoutParams(dp(145),dp(52)));
           net.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-          Button set=new Button(this);set.setText("⚙");set.setTextSize(26);set.setTextColor(Color.WHITE);set.setBackground(focusBg());top.addView(set,new LinearLayout.LayoutParams(dp(64),dp(52)));
+          Button set=new Button(this);set.setText("⚙ الضبط");set.setAllCaps(false);set.setTextSize(16);set.setTextColor(Color.WHITE);set.setBackground(focusBg());top.addView(set,new LinearLayout.LayoutParams(dp(135),dp(52)));
           set.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_SETTINGS)));
           TextView title=tv("تلفزيون الفنار",27,Color.WHITE);title.setTypeface(null,Typeface.BOLD);title.setSingleLine(true);title.setGravity(Gravity.RIGHT);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
           root.addView(top);
@@ -135,10 +135,10 @@ jobs:
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v5.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v6.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5
-          name: تلفزيون الفنار v5
-          files: AlfanarTV-v5.apk
+          tag_name: v6
+          name: تلفزيون الفنار v6
+          files: AlfanarTV-v6.apk
