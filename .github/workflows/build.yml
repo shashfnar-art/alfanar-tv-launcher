@@ -97,7 +97,7 @@ jobs:
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(120),dp(132));lp.setMargins(dp(6),dp(4),dp(6),dp(4));all.setLayoutParams(lp);
             ImageView ai=new ImageView(this);ai.setImageBitmap(dotsIcon());all.addView(ai,new LinearLayout.LayoutParams(dp(84),dp(84)));
             TextView at=tv("كل التطبيقات",14,Color.WHITE);at.setGravity(Gravity.CENTER);at.setSingleLine(true);all.addView(at);
-            all.setTag(Color.rgb(0,110,220));focusFx(all);all.setOnClickListener(v->showAll());homeBox.addView(all);
+            all.setTag(Color.rgb(0,110,220));focusFx(all);all.setOnClickListener(v->showAll());all.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_NUMPAD_ENTER)){showAll();return true;}return false;});homeBox.addView(all);
             for(ResolveInfo r:apps)if(!hidden(r.activityInfo.packageName))homeBox.addView(card(r,false));
             loadYouTube();}
            View card(ResolveInfo r,boolean inAll){String p=r.activityInfo.packageName;String name=r.loadLabel(getPackageManager()).toString();
@@ -111,17 +111,8 @@ jobs:
              try{Cursor c=getContentResolver().query(Uri.parse(uri),null,null,null,null);
               if(c!=null){int ti=c.getColumnIndex("title"),pi=c.getColumnIndex("poster_art_uri"),th=c.getColumnIndex("thumbnail_uri"),ii=c.getColumnIndex("intent_uri"),pk=c.getColumnIndex("package_name");
                while(c.moveToNext()&&rows.size()<12){String pkg=pk>=0?c.getString(pk):"";if(pkg!=null&&!pkg.isEmpty()&&!pkg.toLowerCase().contains("youtube")&&!pkg.toLowerCase().contains("smarttube")&&!pkg.toLowerCase().contains("tizen"))continue;String title=ti>=0?c.getString(ti):null;if(title==null||prefs.getBoolean("hideyt_"+title,false))continue;boolean dup=false;for(String[] rr:rows)if(rr[0].equals(title))dup=true;if(dup)continue;String poster=pi>=0?c.getString(pi):null;if(poster==null&&th>=0)poster=c.getString(th);rows.add(new String[]{title,poster,ii>=0?c.getString(ii):null});}c.close();}}catch(Exception e){}}
-             if(rows.isEmpty()){String[] urls={"https://www.youtube.com/feeds/videos.xml?playlist_id=PLrEnWoR732-BHrPp_Pm8_VleD68f9s14-","https://www.youtube.com/feed/trending?gl=IQ&hl=ar","https://pipedapi.kavin.rocks/trending?region=IQ","https://pipedapi-libre.kavin.rocks/trending?region=IQ","https://inv.nadeko.net/api/v1/trending?region=IQ","https://invidious.nerdvpn.de/api/v1/trending?region=IQ"};
-              for(String u:urls){try{java.net.HttpURLConnection cn=(java.net.HttpURLConnection)new URL(u).openConnection();cn.setConnectTimeout(6000);cn.setReadTimeout(6000);cn.setRequestProperty("User-Agent","Mozilla/5.0");
-               java.io.BufferedReader br=new java.io.BufferedReader(new java.io.InputStreamReader(cn.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String ln;while((ln=br.readLine())!=null)sb.append(ln);String js=sb.toString();
-               java.util.regex.Matcher mr=java.util.regex.Pattern.compile("<yt:videoId>([A-Za-z0-9_-]{11})</yt:videoId>.*?<title>([^<]+)</title>",java.util.regex.Pattern.DOTALL).matcher(js);
-               while(mr.find()&&rows.size()<12){String t=mr.group(2);if(prefs.getBoolean("hideyt_"+t,false))continue;rows.add(new String[]{t,"https://i.ytimg.com/vi/"+mr.group(1)+"/hqdefault.jpg","https://www.youtube.com/watch?v="+mr.group(1)});}
-               java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"title\":\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(js);
-               java.util.regex.Matcher mv=java.util.regex.Pattern.compile("(?:watch\\?v=|\"videoId\":\")([A-Za-z0-9_-]{11})").matcher(js);
-               while(m.find()&&mv.find()&&rows.size()<12){String t=m.group(1).replace("\\u0026","&");String id=mv.group(1);if(prefs.getBoolean("hideyt_"+t,false))continue;rows.add(new String[]{t,"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg","https://www.youtube.com/watch?v="+id});}
-               if(!rows.isEmpty())break;}catch(Exception e){}}}
              runOnUiThread(()->{ytBox.removeAllViews();
-              yhRow.setVisibility(View.VISIBLE);ytScroll.setVisibility(View.VISIBLE);if(rows.isEmpty()){TextView e=tv("شاهد مقطع بيوتيوب ويرجع يطلع هنا",15,Color.LTGRAY);e.setPadding(dp(12),dp(18),dp(12),dp(18));ytBox.addView(e);new Handler(Looper.getMainLooper()).postDelayed(()->loadYouTube(),4000);return;}
+              yhRow.setVisibility(View.VISIBLE);ytScroll.setVisibility(View.VISIBLE);if(rows.isEmpty()){TextView e=tv("خلي تلفزيون الفنار اللانشر الافتراضي وتطلع مقاطعك هنا",15,Color.LTGRAY);e.setPadding(dp(12),dp(18),dp(12),dp(18));ytBox.addView(e);new Handler(Looper.getMainLooper()).postDelayed(()->loadYouTube(),4000);return;}
               for(String[] r:rows)ytBox.addView(ytCard(r[0],r[1],r[2]));});}).start();}
            View ytCard(String title,String poster,String intentUri){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setFocusable(true);c.setPadding(dp(6),dp(6),dp(6),dp(6));
             LinearLayout.LayoutParams cl=new LinearLayout.LayoutParams(dp(252),dp(190));cl.setMargins(dp(6),dp(4),dp(6),dp(4));c.setLayoutParams(cl);
@@ -141,7 +132,7 @@ jobs:
              else if(w==1||w==2){List<String> ol=new ArrayList<>();for(ResolveInfo rr:apps)ol.add(rr.activityInfo.packageName);int i=ol.indexOf(p);int j=w==1?i-1:i+1;if(j>=0&&j<ol.size()){Collections.swap(ol,i,j);prefs.edit().putString("order",String.join(",",ol)).apply();loadApps();refresh();if(allOpen)showAll();}}
              else if(w==3)new AlertDialog.Builder(this).setTitle("تحذف تطبيق "+name+"؟").setPositiveButton("نعم احذف",(dd,ww)->startActivity(new Intent(Intent.ACTION_DELETE,Uri.parse("package:"+p)))).setNegativeButton("لا، إلغاء",null).show();
              else openPkg(p);}).show();}
-           void showAll(){if(allPage!=null)frame.removeView(allPage);allOpen=true;
+           void showAll(){try{if(allPage!=null)frame.removeView(allPage);allOpen=true;
             allPage=new LinearLayout(this);allPage.setOrientation(LinearLayout.VERTICAL);allPage.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);allPage.setPadding(dp(70),dp(34),dp(70),dp(24));allPage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(12,28,66),Color.rgb(8,10,28)}));
             TextView h=tv("كل التطبيقات",24,Color.WHITE);h.setTypeface(null,Typeface.BOLD);h.setGravity(Gravity.RIGHT);h.setPadding(0,0,0,dp(14));allPage.addView(h);
             ScrollView sv=new ScrollView(this);sv.setClipToPadding(false);sv.setPadding(dp(8),dp(14),dp(8),dp(20));
@@ -149,7 +140,7 @@ jobs:
             LinearLayout row=null;View first=null;
             for(int i=0;i<apps.size();i++){if(i%8==0){row=new LinearLayout(this);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));}
              View cd=card(apps.get(i),true);cd.setLayoutParams(new LinearLayout.LayoutParams(0,dp(132),1));row.addView(cd);if(first==null)first=cd;}
-            final View ff=first;rows.post(()->{if(ff!=null)ff.requestFocus();});}
+            final View ff=first;rows.post(()->{if(ff!=null)ff.requestFocus();});}catch(Exception e){Toast.makeText(this,"خطأ: "+e.getMessage(),Toast.LENGTH_LONG).show();}}
            void openYouTube(){String[] ps={"com.google.android.youtube.tv","com.google.android.youtube","com.liskovsoft.smarttubetv.beta","com.liskovsoft.smarttubetv","app.revanced.android.youtube","com.google.android.youtube.googletv"};
             for(String p:ps){Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null){startActivity(i);return;}}
             for(ResolveInfo r:apps){if(r.loadLabel(getPackageManager()).toString().toLowerCase().contains("youtube")||r.activityInfo.packageName.toLowerCase().contains("youtube")){openPkg(r.activityInfo.packageName);return;}}
@@ -162,10 +153,10 @@ jobs:
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v11.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v12.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v11
-          name: تلفزيون الفنار v11
-          files: AlfanarTV-v11.apk
+          tag_name: v12
+          name: تلفزيون الفنار v12
+          files: AlfanarTV-v12.apk
