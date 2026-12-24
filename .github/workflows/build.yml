@@ -1,4 +1,4 @@
-name: Build Alfanar TV
+.name: Build Alfanar TV
 on: [push, workflow_dispatch]
 permissions: {contents: write}
 jobs:
@@ -44,7 +44,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
           <uses-permission android:name="android.permission.INTERNET"/>
           <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/><uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA"/><uses-permission android:name="com.android.providers.tv.permission.ACCESS_WATCHED_PROGRAMS"/><uses-permission android:name="com.android.providers.tv.permission.ACCESS_ALL_EPG_DATA"/>
-          <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+          <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent></queries>
           <application android:label="تلفزيون الفنار" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:supportsRtl="true">
           <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
           <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
@@ -55,7 +55,7 @@ jobs:
           import android.app.*;import android.content.*;import android.content.pm.*;import android.database.Cursor;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.InputStream;import java.net.URL;import java.text.SimpleDateFormat;import java.util.*;
           public class MainActivity extends Activity{
            LinearLayout homeBox,ytBox,root,allPage,yhRow;HorizontalScrollView ytScroll;FrameLayout frame;View bgView;TextView clock;Button net;SharedPreferences prefs;List<ResolveInfo> apps=new ArrayList<>();int curBg=Color.rgb(7,12,28);boolean allOpen=false;
-           int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+           int dp(int v){float s=getResources().getDisplayMetrics().widthPixels/1280f;if(s<0.6f)s=0.6f;return (int)(v*s+0.5f);}
            TextView tv(String s,int sz,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(c);return t;}
            GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));return g;}
            StateListDrawable pillBg(){GradientDrawable n=bg(Color.argb(70,255,255,255),20);GradientDrawable f=bg(Color.rgb(255,193,7),20);f.setStroke(dp(2),Color.WHITE);StateListDrawable st=new StateListDrawable();st.addState(new int[]{android.R.attr.state_focused},f);st.addState(new int[]{},n);return st;}
@@ -88,7 +88,7 @@ jobs:
            void tick(){new Handler(Looper.getMainLooper()).postDelayed(()->{clock.setText(new SimpleDateFormat("h:mm a",Locale.ENGLISH).format(new Date()));ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkInfo n=cm==null?null:cm.getActiveNetworkInfo();net.setText(n!=null&&n.isConnected()?"📶 الشبكة • متصل":"📶 الشبكة • غير متصل");tick();},1000);}
            void loadApps(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);List<ResolveInfo> all=getPackageManager().queryIntentActivities(i,0);
             Intent hi=new Intent(Intent.ACTION_MAIN);hi.addCategory(Intent.CATEGORY_HOME);Set<String> homes=new HashSet<>();for(ResolveInfo r:getPackageManager().queryIntentActivities(hi,0))homes.add(r.activityInfo.packageName);
-            apps=new ArrayList<>();Set<String> seen=new HashSet<>();for(ResolveInfo r:all){String p=r.activityInfo.packageName;if(p.equals(getPackageName())||homes.contains(p)||!seen.add(p))continue;apps.add(r);}
+            apps=new ArrayList<>();Set<String> seen=new HashSet<>();for(ResolveInfo r:all){String p=r.activityInfo.packageName;String lb=r.loadLabel(getPackageManager()).toString().toLowerCase();if(p.equals(getPackageName())||homes.contains(p)||lb.contains("desktop launcher")||p.toLowerCase().contains("desktop.launcher")||!seen.add(p))continue;apps.add(r);}
             Collections.sort(apps,(a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
             String ord=prefs.getString("order","");if(!ord.isEmpty()){List<String> ol=Arrays.asList(ord.split(","));Collections.sort(apps,(a,b)->{int ia=ol.indexOf(a.activityInfo.packageName);int ib=ol.indexOf(b.activityInfo.packageName);if(ia<0)ia=999;if(ib<0)ib=999;return ia-ib;});}}
            boolean hidden(String p){return prefs.getBoolean("hidehome_"+p,false);}
@@ -111,6 +111,13 @@ jobs:
              try{Cursor c=getContentResolver().query(Uri.parse(uri),null,null,null,null);
               if(c!=null){int ti=c.getColumnIndex("title"),pi=c.getColumnIndex("poster_art_uri"),th=c.getColumnIndex("thumbnail_uri"),ii=c.getColumnIndex("intent_uri"),pk=c.getColumnIndex("package_name");
                while(c.moveToNext()&&rows.size()<12){String pkg=pk>=0?c.getString(pk):"";if(pkg!=null&&!pkg.isEmpty()&&!pkg.toLowerCase().contains("youtube")&&!pkg.toLowerCase().contains("smarttube")&&!pkg.toLowerCase().contains("tizen"))continue;String title=ti>=0?c.getString(ti):null;if(title==null||prefs.getBoolean("hideyt_"+title,false))continue;boolean dup=false;for(String[] rr:rows)if(rr[0].equals(title))dup=true;if(dup)continue;String poster=pi>=0?c.getString(pi):null;if(poster==null&&th>=0)poster=c.getString(th);rows.add(new String[]{title,poster,ii>=0?c.getString(ii):null});}c.close();}}catch(Exception e){}}
+             if(rows.isEmpty()){String[] urls={"https://pipedapi.kavin.rocks/trending?region=IQ","https://pipedapi-libre.kavin.rocks/trending?region=IQ","https://inv.nadeko.net/api/v1/trending?region=IQ","https://invidious.nerdvpn.de/api/v1/trending?region=IQ"};
+              for(String u:urls){try{java.net.HttpURLConnection cn=(java.net.HttpURLConnection)new URL(u).openConnection();cn.setConnectTimeout(6000);cn.setReadTimeout(6000);cn.setRequestProperty("User-Agent","Mozilla/5.0");
+               java.io.BufferedReader br=new java.io.BufferedReader(new java.io.InputStreamReader(cn.getInputStream(),"UTF-8"));StringBuilder sb=new StringBuilder();String ln;while((ln=br.readLine())!=null)sb.append(ln);String js=sb.toString();
+               java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"title\":\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(js);
+               java.util.regex.Matcher mv=java.util.regex.Pattern.compile("(?:watch\\?v=|\"videoId\":\")([A-Za-z0-9_-]{11})").matcher(js);
+               while(m.find()&&mv.find()&&rows.size()<12){String t=m.group(1).replace("\\u0026","&");String id=mv.group(1);if(prefs.getBoolean("hideyt_"+t,false))continue;rows.add(new String[]{t,"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg","https://www.youtube.com/watch?v="+id});}
+               if(!rows.isEmpty())break;}catch(Exception e){}}}
              runOnUiThread(()->{ytBox.removeAllViews();
               yhRow.setVisibility(View.VISIBLE);ytScroll.setVisibility(View.VISIBLE);if(rows.isEmpty()){TextView e=tv("شاهد مقطع بيوتيوب ويرجع يطلع هنا",15,Color.LTGRAY);e.setPadding(dp(12),dp(18),dp(12),dp(18));ytBox.addView(e);new Handler(Looper.getMainLooper()).postDelayed(()->loadYouTube(),4000);return;}
               for(String[] r:rows)ytBox.addView(ytCard(r[0],r[1],r[2]));});}).start();}
@@ -122,7 +129,7 @@ jobs:
             TextView d=tv(title,14,Color.WHITE);d.setGravity(Gravity.RIGHT);d.setMaxLines(2);d.setEllipsize(android.text.TextUtils.TruncateAt.END);c.addView(d);
             if(poster!=null)new Thread(()->{try{Bitmap bm;if(poster.startsWith("http")){InputStream in=new URL(poster).openStream();bm=BitmapFactory.decodeStream(in);}else bm=BitmapFactory.decodeStream(getContentResolver().openInputStream(Uri.parse(poster)));if(bm!=null)runOnUiThread(()->{iv.setImageBitmap(bm);play.setVisibility(View.GONE);});}catch(Exception e){}}).start();
             c.setTag(Color.rgb(200,0,0));focusFx(c);
-            c.setOnClickListener(v->{if(intentUri!=null){try{startActivity(Intent.parseUri(intentUri,Intent.URI_INTENT_SCHEME));return;}catch(Exception e){}}openYouTube();});
+            c.setOnClickListener(v->{if(intentUri!=null){try{if(intentUri.startsWith("http")){Intent vi=new Intent(Intent.ACTION_VIEW,Uri.parse(intentUri));vi.setPackage("com.google.android.youtube.tv");try{startActivity(vi);}catch(Exception e2){startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(intentUri)));}}else startActivity(Intent.parseUri(intentUri,Intent.URI_INTENT_SCHEME));return;}catch(Exception e){}}openYouTube();});
             c.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(title).setItems(new String[]{"إزالة من متابعة المشاهدة","فتح"},(dd,w)->{if(w==0){prefs.edit().putBoolean("hideyt_"+title,true).apply();refresh();}else openYouTube();}).show();return true;});
             return c;}
            void options(ResolveInfo r){String p=r.activityInfo.packageName;String name=r.loadLabel(getPackageManager()).toString();
@@ -151,10 +158,10 @@ jobs:
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v9.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v10.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v9
-          name: تلفزيون الفنار v9
-          files: AlfanarTV-v9.apk
+          tag_name: v10
+          name: تلفزيون الفنار v10
+          files: AlfanarTV-v10.apk
