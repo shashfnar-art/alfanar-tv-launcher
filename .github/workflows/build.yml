@@ -1,5 +1,7 @@
 name: Build Alfanar TV
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -11,54 +13,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Create project
+      - name: Build APK
         run: |
-          mkdir -p app/src/main/java/com/alfanar/tv app/src/main/res/values
-          cat > settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "AlfanarTV"
+          mkdir -p app/src/main/java/com/alfanar/launcher
+          cat > settings.gradle <<'EOF1'
+          rootProject.name='AlfanarTV'
           include ':app'
-          EOF
-          cat > build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.5.2' apply false }
-          EOF
-          cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' }
-          android {
-              namespace 'com.alfanar.tv'
-              compileSdk 34
-              defaultConfig { applicationId 'com.alfanar.tv'; minSdk 21; targetSdk 34; versionCode 1; versionName '1.0' }
-              buildTypes { release { minifyEnabled false } debug { minifyEnabled false } }
-              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-          }
-          EOF
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          EOF1
+          cat > build.gradle <<'EOF2'
+          buildscript{repositories{google();mavenCentral()}dependencies{classpath 'com.android.tools.build:gradle:8.5.2'}}
+          allprojects{repositories{google();mavenCentral()}}
+          EOF2
+          cat > app/build.gradle <<'EOF3'
+          apply plugin: 'com.android.application'
+          android{namespace 'com.alfanar.launcher';compileSdk 34;defaultConfig{applicationId 'com.alfanar.launcher';minSdk 21;targetSdk 34;versionCode 1;versionName '1.0'}}
+          EOF3
+          cat > app/src/main/AndroidManifest.xml <<'EOF4'
           <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-              <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
-              <application android:label="تلفزيون الفنار" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="true">
-                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                          <category android:name="android.intent.category.HOME"/>
-                          <category android:name="android.intent.category.DEFAULT"/>
-                          <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-          cat > app/src/main/java/com/alfanar/tv/MainActivity.java <<'EOF'
-          package com.alfanar.tv;
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.alfanar.launcher">
+          <uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+          <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+          <application android:label="تلفزيون الفنار" android:icon="@android:drawable/ic_menu_gallery" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+          <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
+          </activity></application></manifest>
+          EOF4
+          cat > app/src/main/java/com/alfanar/launcher/MainActivity.java <<'EOF5'
+          
+          package com.alfanar.launcher;
           import android.app.*;
           import android.content.*;
           import android.content.pm.*;
           import android.graphics.*;
+          import android.graphics.drawable.*;
           import android.net.*;
           import android.os.*;
           import android.provider.Settings;
@@ -67,94 +54,78 @@ jobs:
           import java.text.SimpleDateFormat;
           import java.util.*;
           public class MainActivity extends Activity {
-              LinearLayout root, appsRow, ytRow;
-              TextView clock, net;
-              SharedPreferences sp;
-              Handler h=new Handler(Looper.getMainLooper());
-              List<ResolveInfo> allApps=new ArrayList<>();
-              protected void onCreate(Bundle b){super.onCreate(b);sp=getSharedPreferences("fav",0);build();loadApps();render();}
-              int dp(int v){return (int)(v*getResources().getDisplayMetrics().density);}
-              TextView tv(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);return t;}
-              void build(){
-                  ScrollView sv=new ScrollView(this);sv.setBackgroundColor(Color.rgb(7,52,110));
-                  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(36),dp(22),dp(36),dp(30));
-                  sv.addView(root);setContentView(sv);
-                  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-                  TextView title=tv("تلفزيون الفنار",30,Color.WHITE);title.setTypeface(null,Typeface.BOLD);
-                  top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-                  net=tv("الشبكة • متصل",17,Color.WHITE);top.addView(net);
-                  clock=tv("",20,Color.WHITE);clock.setPadding(dp(24),0,dp(24),0);top.addView(clock);
-                  Button set=new Button(this);set.setText("⚙ الضبط");set.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_SETTINGS)));top.addView(set);
-                  root.addView(top);
-                  root.addView(tv("تطبيقاتي",22,Color.WHITE));
-                  HorizontalScrollView hs=new HorizontalScrollView(this);appsRow=new LinearLayout(this);hs.addView(appsRow);root.addView(hs);
-                  root.addView(tv("متابعة المشاهدة • يوتيوب",22,Color.WHITE));
-                  HorizontalScrollView hs2=new HorizontalScrollView(this);ytRow=new LinearLayout(this);hs2.addView(ytRow);root.addView(hs2);
-                  tick();
-              }
-              void tick(){h.postDelayed(()->{clock.setText(new SimpleDateFormat("hh:mm a",Locale.ENGLISH).format(new Date()));
-                  ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkInfo n=cm.getActiveNetworkInfo();
-                  net.setText(n!=null&&n.isConnected()?"الشبكة • متصل":"الشبكة • غير متصل");tick();},1000);}
-              void loadApps(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
-                  allApps=getPackageManager().queryIntentActivities(i,0);
-                  Collections.sort(allApps,(a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));}
-              boolean isFav(String p){return sp.getBoolean("fav_"+p,false);}
-              void render(){
-                  appsRow.removeAllViews();ytRow.removeAllViews();
-                  boolean any=false;
-                  for(ResolveInfo r:allApps){String p=r.activityInfo.packageName;if(p.equals(getPackageName()))continue;
-                      if(isFav(p)){any=true;appsRow.addView(appCard(r));}}
-                  if(!any){for(int i=0;i<Math.min(5,allApps.size());i++){ResolveInfo r=allApps.get(i);if(!r.activityInfo.packageName.equals(getPackageName()))appsRow.addView(appCard(r));}}
-                  Button all=new Button(this);all.setText("▦\nكل التطبيقات");all.setTextSize(18);all.setFocusable(true);
-                  all.setLayoutParams(new LinearLayout.LayoutParams(dp(150),dp(150)));all.setOnClickListener(v->showAll());appsRow.addView(all);
-                  String[] vids={"فيديو يوتيوب ١","فيديو يوتيوب ٢","فيديو يوتيوب ٣"};
-                  for(String s:vids){if(sp.getBoolean("hide_"+s,false))continue;
-                      LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setBackgroundColor(Color.rgb(20,80,150));c.setPadding(dp(14),dp(14),dp(14),dp(14));c.setFocusable(true);
-                      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(280),dp(170));lp.setMargins(dp(8),dp(8),dp(8),dp(8));c.setLayoutParams(lp);
-                      c.addView(tv("▶ يوتيوب",20,Color.WHITE));c.addView(tv(s,18,Color.WHITE));
-                      ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setProgress(45);c.addView(pb);
-                      Button del=new Button(this);del.setText("إزالة");del.setOnClickListener(v->{sp.edit().putBoolean("hide_"+s,true).apply();render();});c.addView(del);
-                      c.setOnClickListener(v->{Intent i=getPackageManager().getLaunchIntentForPackage("com.google.android.youtube");if(i!=null)startActivity(i);});
-                      ytRow.addView(c);}
-              }
-              View appCard(ResolveInfo r){
-                  String p=r.activityInfo.packageName;String label=r.loadLabel(getPackageManager()).toString();
-                  LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setFocusable(true);
-                  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(150),dp(170));lp.setMargins(dp(8),dp(8),dp(8),dp(8));c.setLayoutParams(lp);
-                  ImageView iv=new ImageView(this);iv.setImageDrawable(r.loadIcon(getPackageManager()));c.addView(iv,new LinearLayout.LayoutParams(dp(92),dp(92)));
-                  TextView t=tv(label,16,Color.WHITE);t.setGravity(Gravity.CENTER);c.addView(t);
-                  c.setOnClickListener(v->{Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null)startActivity(i);});
-                  c.setOnLongClickListener(v->{options(r);return true;});
-                  return c;
-              }
-              void options(ResolveInfo r){String p=r.activityInfo.packageName;String label=r.loadLabel(getPackageManager()).toString();
-                  String[] items={isFav(p)?"شيل من الرئيسية":"أضف للرئيسية","حذف التطبيق"};
-                  new AlertDialog.Builder(this).setTitle(label).setItems(items,(d,w)->{
-                      if(w==0){sp.edit().putBoolean("fav_"+p,!isFav(p)).apply();render();}
-                      else new AlertDialog.Builder(this).setTitle("تحذف تطبيق "+label+"؟").setPositiveButton("نعم احذف",(dd,ww)->{
-                          Intent i=new Intent(Intent.ACTION_DELETE);i.setData(Uri.parse("package:"+p));startActivity(i);})
-                          .setNegativeButton("لا، إلغاء",null).show();
-                  }).show();}
-              void showAll(){
-                  ScrollView sv=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);sv.addView(box);
-                  AlertDialog dlg=new AlertDialog.Builder(this).setTitle("كل التطبيقات").setView(sv).setNegativeButton("رجوع",null).create();
-                  for(ResolveInfo r:allApps){String p=r.activityInfo.packageName;if(p.equals(getPackageName()))continue;
-                      Button btn=new Button(this);btn.setText(r.loadLabel(getPackageManager())+(isFav(p)?"  ★ بالرئيسية":""));
-                      btn.setOnClickListener(v->{dlg.dismiss();options(r);});box.addView(btn);}
-                  dlg.show();
-              }
-              protected void onResume(){super.onResume();loadApps();if(appsRow!=null)render();}
+            LinearLayout root, homeBox, allBox;
+            TextView clock, net;
+            SharedPreferences prefs;
+            List<ResolveInfo> apps=new ArrayList<>();
+            Handler h=new Handler();
+            protected void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("fav",0);
+              getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
+              root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+              root.setPadding(48,28,48,28);
+              GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(10,35,90),Color.rgb(5,80,160),Color.rgb(10,20,60)});root.setBackground(bg);
+              LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+              TextView title=new TextView(this);title.setText("تلفزيون الفنار");title.setTextColor(Color.WHITE);title.setTextSize(30);title.setTypeface(null,Typeface.BOLD);
+              top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+              net=new TextView(this);net.setTextColor(Color.WHITE);net.setTextSize(18);top.addView(net);
+              clock=new TextView(this);clock.setTextColor(Color.WHITE);clock.setTextSize(22);clock.setPadding(28,0,28,0);top.addView(clock);
+              Button set=new Button(this);set.setText("⚙ الضبط");set.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_SETTINGS)));top.addView(set);
+              root.addView(top);
+              ScrollView sv=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+              TextView yt=new TextView(this);yt.setText("متابعة المشاهدة  •  يوتيوب");yt.setTextColor(Color.WHITE);yt.setTextSize(22);yt.setPadding(0,28,0,10);content.addView(yt);
+              LinearLayout yrow=new LinearLayout(this);
+              String[] vids={"فيديو يوتيوب ١","فيديو يوتيوب ٢","فيديو يوتيوب ٣"};
+              for(String s:vids){if(prefs.getBoolean("hide_"+s,false))continue;
+                Button vb=new Button(this);vb.setText("▶  "+s+"\nاضغط مطوّل للإزالة");vb.setTextSize(18);
+                vb.setOnLongClickListener(v->{prefs.edit().putBoolean("hide_"+s,true).apply();refresh();return true;});
+                vb.setOnClickListener(v->openPkg("com.google.android.youtube"));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(380,180);lp.setMargins(10,10,10,10);yrow.addView(vb,lp);}
+              content.addView(yrow);
+              TextView favT=new TextView(this);favT.setText("الرئيسية");favT.setTextColor(Color.WHITE);favT.setTextSize(22);favT.setPadding(0,24,0,10);content.addView(favT);
+              homeBox=new LinearLayout(this);homeBox.setOrientation(LinearLayout.VERTICAL);content.addView(homeBox);
+              TextView allT=new TextView(this);allT.setText("كل التطبيقات");allT.setTextColor(Color.WHITE);allT.setTextSize(22);allT.setPadding(0,24,0,10);content.addView(allT);
+              allBox=new LinearLayout(this);allBox.setOrientation(LinearLayout.VERTICAL);content.addView(allBox);
+              sv.addView(content);root.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
+              setContentView(root);loadApps();refresh();tick();
+            }
+            void tick(){h.postDelayed(()->{clock.setText(new SimpleDateFormat("hh:mm a",new Locale("ar")).format(new Date()));
+              ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkInfo ni=cm.getActiveNetworkInfo();
+              net.setText("الشبكة • "+((ni!=null&&ni.isConnected())?"متصل":"غير متصل"));tick();},1000);}
+            void loadApps(){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);
+              apps=getPackageManager().queryIntentActivities(i,0);
+              Collections.sort(apps,(a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));}
+            boolean isFav(String p){return prefs.getBoolean("fav_"+p,false);}
+            void refresh(){homeBox.removeAllViews();allBox.removeAllViews();
+              LinearLayout row=null;int c=0;
+              for(ResolveInfo r:apps){String p=r.activityInfo.packageName;if(p.equals(getPackageName()))continue;if(!isFav(p))continue;
+                if(c%6==0){row=new LinearLayout(this);homeBox.addView(row);}row.addView(tile(r));c++;}
+              if(c==0){TextView t=new TextView(this);t.setText("اضغط مطوّل على أي تطبيق جوه وخليه بالرئيسية");t.setTextColor(Color.LTGRAY);t.setTextSize(18);homeBox.addView(t);}
+              row=null;c=0;
+              for(ResolveInfo r:apps){String p=r.activityInfo.packageName;if(p.equals(getPackageName()))continue;
+                if(c%6==0){row=new LinearLayout(this);allBox.addView(row);}row.addView(tile(r));c++;}
+            }
+            View tile(ResolveInfo r){String p=r.activityInfo.packageName;String name=r.loadLabel(getPackageManager()).toString();
+              LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);box.setFocusable(true);box.setPadding(12,12,12,12);
+              ImageView iv=new ImageView(this);iv.setImageDrawable(r.loadIcon(getPackageManager()));box.addView(iv,new LinearLayout.LayoutParams(110,110));
+              TextView tv=new TextView(this);tv.setText(name);tv.setTextColor(Color.WHITE);tv.setTextSize(16);tv.setGravity(Gravity.CENTER);tv.setMaxLines(1);box.addView(tv);
+              box.setOnFocusChangeListener((v,f)->{box.setBackgroundColor(f?Color.argb(90,255,200,0):Color.TRANSPARENT);box.setScaleX(f?1.08f:1f);box.setScaleY(f?1.08f:1f);});
+              box.setOnClickListener(v->openPkg(p));
+              box.setOnLongClickListener(v->{String[] opts={isFav(p)?"شيل من الرئيسية":"خلي بالرئيسية","حذف التطبيق","فتح"};
+                new AlertDialog.Builder(this).setTitle(name).setItems(opts,(d,w)->{
+                  if(w==0){prefs.edit().putBoolean("fav_"+p,!isFav(p)).apply();refresh();}
+                  else if(w==1){new AlertDialog.Builder(this).setTitle("تحذف "+name+"؟").setPositiveButton("نعم احذف",(dd,ww)->startActivity(new Intent(Intent.ACTION_DELETE,android.net.Uri.parse("package:"+p)))).setNegativeButton("إلغاء",null).show();}
+                  else openPkg(p);}).show();return true;});
+              LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(210,190);lp.setMargins(8,8,8,8);box.setLayoutParams(lp);return box;}
+            void openPkg(String p){Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null)startActivity(i);else Toast.makeText(this,"التطبيق مو منصّب",Toast.LENGTH_SHORT).show();}
+            protected void onResume(){super.onResume();loadApps();if(homeBox!=null)refresh();}
+            public void onBackPressed(){}
           }
-          EOF
-      - name: Build APK
-        run: |
-          curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
-          unzip -q gradle.zip
-          ./gradle-8.7/bin/gradle assembleDebug --stacktrace
+          EOF5
+          gradle assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.run_number }}
-          name: Alfanar TV ${{ github.run_number }}
+          tag_name: v1
+          name: تلفزيون الفنار v1
           files: AlfanarTV.apk
