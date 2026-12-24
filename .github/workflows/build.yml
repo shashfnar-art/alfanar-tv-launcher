@@ -96,7 +96,7 @@ jobs:
            void refresh(){homeBox.removeAllViews();ytBox.removeAllViews();
             LinearLayout all=new LinearLayout(this);all.setOrientation(LinearLayout.VERTICAL);all.setGravity(Gravity.CENTER);all.setFocusable(true);all.setPadding(dp(8),dp(8),dp(8),dp(8));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(216),dp(104));lp.setMargins(dp(6),dp(5),dp(6),dp(5));all.setLayoutParams(lp);all.setBackground(bg(Color.argb(90,255,255,255),14));
-            ImageView ai=new ImageView(this);ai.setImageBitmap(dotsIcon());all.addView(ai,new LinearLayout.LayoutParams(dp(84),dp(84)));
+            ImageView ai=new ImageView(this);ai.setImageBitmap(dotsIcon());all.addView(ai,new LinearLayout.LayoutParams(dp(52),dp(52)));
             TextView at=tv("كل التطبيقات",14,Color.WHITE);at.setGravity(Gravity.CENTER);at.setSingleLine(true);all.addView(at);
             all.setContentDescription("ALLAPPS");all.setTag(Color.rgb(0,110,220));focusFx(all);all.setOnClickListener(v->showAll());all.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_NUMPAD_ENTER)){showAll();return true;}return false;});homeBox.addView(all);
             for(ResolveInfo r:apps)if(!hidden(r.activityInfo.packageName))homeBox.addView(card(r,false));
@@ -115,11 +115,6 @@ jobs:
             box.setContentDescription(p);box.setTag(domColor(r.loadIcon(getPackageManager())));focusFx(box);
             box.setOnClickListener(v->{if(addMode&&inAll){prefs.edit().putBoolean("hidehome_"+p,false).apply();Toast.makeText(this,"انضاف "+name+" للرئيسية",Toast.LENGTH_SHORT).show();onBackPressed();}else openPkg(p);});
             box.setOnLongClickListener(v->{options(r);return true;});return box;}
-            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);box.setFocusable(true);box.setPadding(dp(8),dp(8),dp(8),dp(8));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(120),dp(132));lp.setMargins(dp(6),dp(4),dp(6),dp(4));box.setLayoutParams(lp);
-            ImageView iv=new ImageView(this);if(name.contains("الفنار"))iv.setImageBitmap(round(getApplicationInfo().loadIcon(getPackageManager()),84));else iv.setImageBitmap(round(r.loadIcon(getPackageManager()),84));box.addView(iv,new LinearLayout.LayoutParams(dp(84),dp(84)));
-            TextView t=tv(name,12,Color.WHITE);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);box.addView(t,new LinearLayout.LayoutParams(-1,-2));
-            box.setContentDescription(p);box.setTag(domColor(r.loadIcon(getPackageManager())));focusFx(box);box.setOnClickListener(v->openPkg(p));box.setOnLongClickListener(v->{options(r);return true;});return box;}
            void loadYouTube(){new Thread(()->{List<String[]> rows=new ArrayList<>();
              for(String uri:new String[]{"content://android.media.tv/watch_next_program","content://android.media.tv/preview_program"}){
              try{Cursor c=getContentResolver().query(Uri.parse(uri),null,null,null,null);
