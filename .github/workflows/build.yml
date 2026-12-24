@@ -54,7 +54,7 @@ jobs:
           package com.alfanar.launcher;
           import android.app.*;import android.content.*;import android.content.pm.*;import android.database.Cursor;import android.graphics.*;import android.graphics.drawable.*;import android.net.*;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;import java.io.InputStream;import java.net.URL;import java.text.SimpleDateFormat;import java.util.*;
           public class MainActivity extends Activity{
-           LinearLayout homeBox,ytBox,root,allPage,yhRow;TextView ytTitle;HorizontalScrollView ytScroll;FrameLayout frame;View bgView;TextView clock;Button net;SharedPreferences prefs;List<ResolveInfo> apps=new ArrayList<>();int curBg=Color.rgb(7,12,28);boolean allOpen=false;String movePkg=null;
+           LinearLayout homeBox,ytBox,root,allPage,yhRow;TextView ytTitle;HorizontalScrollView ytScroll;FrameLayout frame;View bgView;TextView clock;Button net;SharedPreferences prefs;List<ResolveInfo> apps=new ArrayList<>();int curBg=Color.rgb(7,12,28);boolean allOpen=false;boolean addMode=false;String movePkg=null;
            int dp(int v){float s=getResources().getDisplayMetrics().widthPixels/1280f;if(s<0.6f)s=0.6f;return (int)(v*s+0.5f);}
            TextView tv(String s,int sz,int c){TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(c);return t;}
            GradientDrawable bg(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(dp(r));return g;}
@@ -95,13 +95,26 @@ jobs:
            boolean hidden(String p){return prefs.getBoolean("hidehome_"+p,false);}
            void refresh(){homeBox.removeAllViews();ytBox.removeAllViews();
             LinearLayout all=new LinearLayout(this);all.setOrientation(LinearLayout.VERTICAL);all.setGravity(Gravity.CENTER);all.setFocusable(true);all.setPadding(dp(8),dp(8),dp(8),dp(8));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(120),dp(132));lp.setMargins(dp(6),dp(4),dp(6),dp(4));all.setLayoutParams(lp);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(216),dp(104));lp.setMargins(dp(6),dp(5),dp(6),dp(5));all.setLayoutParams(lp);all.setBackground(bg(Color.argb(90,255,255,255),14));
             ImageView ai=new ImageView(this);ai.setImageBitmap(dotsIcon());all.addView(ai,new LinearLayout.LayoutParams(dp(84),dp(84)));
             TextView at=tv("كل التطبيقات",14,Color.WHITE);at.setGravity(Gravity.CENTER);at.setSingleLine(true);all.addView(at);
             all.setContentDescription("ALLAPPS");all.setTag(Color.rgb(0,110,220));focusFx(all);all.setOnClickListener(v->showAll());all.setOnKeyListener((v,k,e)->{if(e.getAction()==KeyEvent.ACTION_DOWN&&(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_NUMPAD_ENTER)){showAll();return true;}return false;});homeBox.addView(all);
             for(ResolveInfo r:apps)if(!hidden(r.activityInfo.packageName))homeBox.addView(card(r,false));
+            LinearLayout plus=new LinearLayout(this);plus.setOrientation(LinearLayout.VERTICAL);plus.setGravity(Gravity.CENTER);plus.setFocusable(true);plus.setBackground(bg(Color.rgb(20,60,140),14));
+            LinearLayout.LayoutParams plp=new LinearLayout.LayoutParams(dp(120),dp(104));plp.setMargins(dp(6),dp(5),dp(6),dp(5));plus.setLayoutParams(plp);
+            TextView pt=tv("+",42,Color.WHITE);pt.setGravity(Gravity.CENTER);plus.addView(pt);
+            TextView pd=tv("إضافة تطبيق",12,Color.WHITE);pd.setGravity(Gravity.CENTER);plus.addView(pd);
+            focusFx(plus);plus.setOnClickListener(v->{addMode=true;showAll();});homeBox.addView(plus);
             loadYouTube();}
            View card(ResolveInfo r,boolean inAll){String p=r.activityInfo.packageName;String name=r.loadLabel(getPackageManager()).toString();
+            LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.HORIZONTAL);box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);box.setGravity(Gravity.CENTER_VERTICAL);box.setFocusable(true);box.setPadding(dp(14),dp(10),dp(14),dp(10));
+            box.setBackground(bg(Color.argb(90,255,255,255),14));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(216),dp(104));lp.setMargins(dp(6),dp(5),dp(6),dp(5));box.setLayoutParams(lp);
+            ImageView iv=new ImageView(this);if(name.contains("الفنار"))iv.setImageBitmap(round(getApplicationInfo().loadIcon(getPackageManager()),62));else iv.setImageBitmap(round(r.loadIcon(getPackageManager()),62));box.addView(iv,new LinearLayout.LayoutParams(dp(62),dp(62)));
+            TextView t=tv(name,15,Color.WHITE);t.setTypeface(null,Typeface.BOLD);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setPadding(dp(10),0,dp(10),0);box.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+            box.setContentDescription(p);box.setTag(domColor(r.loadIcon(getPackageManager())));focusFx(box);
+            box.setOnClickListener(v->{if(addMode&&inAll){prefs.edit().putBoolean("hidehome_"+p,false).apply();Toast.makeText(this,"انضاف "+name+" للرئيسية",Toast.LENGTH_SHORT).show();onBackPressed();}else openPkg(p);});
+            box.setOnLongClickListener(v->{options(r);return true;});return box;}
             LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);box.setFocusable(true);box.setPadding(dp(8),dp(8),dp(8),dp(8));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(120),dp(132));lp.setMargins(dp(6),dp(4),dp(6),dp(4));box.setLayoutParams(lp);
             ImageView iv=new ImageView(this);if(name.contains("الفنار"))iv.setImageBitmap(round(getApplicationInfo().loadIcon(getPackageManager()),84));else iv.setImageBitmap(round(r.loadIcon(getPackageManager()),84));box.addView(iv,new LinearLayout.LayoutParams(dp(84),dp(84)));
@@ -146,11 +159,11 @@ jobs:
              else openPkg(p);}).show();}
            void showAll(){try{if(allPage!=null)frame.removeView(allPage);allOpen=true;
             allPage=new LinearLayout(this);allPage.setOrientation(LinearLayout.VERTICAL);allPage.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);allPage.setPadding(dp(70),dp(34),dp(70),dp(24));allPage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(12,28,66),Color.rgb(8,10,28)}));
-            TextView h=tv("كل التطبيقات",24,Color.WHITE);h.setTypeface(null,Typeface.BOLD);h.setGravity(Gravity.RIGHT);h.setPadding(0,0,0,dp(14));allPage.addView(h);
+            TextView h=tv(addMode?"اختيار تطبيق":"كل التطبيقات",24,Color.WHITE);h.setTypeface(null,Typeface.BOLD);h.setGravity(Gravity.RIGHT);h.setPadding(0,0,0,dp(14));allPage.addView(h);
             ScrollView sv=new ScrollView(this);sv.setClipToPadding(false);sv.setPadding(dp(8),dp(14),dp(8),dp(20));
             LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);sv.addView(rows,new ScrollView.LayoutParams(-1,-2));allPage.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout row=null;View first=null;
-            for(int i=0;i<apps.size();i++){if(i%8==0){row=new LinearLayout(this);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+            for(int i=0;i<apps.size();i++){if(i%4==0){row=new LinearLayout(this);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));}
              View cd=card(apps.get(i),true);row.addView(cd);if(first==null)first=cd;if(i==apps.size()-1){View sp=new View(this);row.addView(sp,new LinearLayout.LayoutParams(0,1,1));}}
             frame.addView(allPage,new FrameLayout.LayoutParams(-1,-1));allPage.bringToFront();root.setVisibility(View.GONE);final View ff=first;rows.post(()->{if(ff!=null)ff.requestFocus();});}catch(Exception e){Toast.makeText(this,"خطأ: "+e.getMessage(),Toast.LENGTH_LONG).show();}}
            void openYouTube(){String[] ps={"com.google.android.youtube.tv","com.google.android.youtube","com.liskovsoft.smarttubetv.beta","com.liskovsoft.smarttubetv","app.revanced.android.youtube","com.google.android.youtube.googletv"};
@@ -173,16 +186,16 @@ jobs:
              if(k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER||k==KeyEvent.KEYCODE_BACK){movePkg=null;Toast.makeText(this,"ثبت بمكانه",Toast.LENGTH_SHORT).show();return true;}}
             View f=getCurrentFocus();if(f!=null&&"ALLAPPS".equals(f.getContentDescription())&&(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER)){showAll();return true;}}
             return super.dispatchKeyEvent(e);}
-           public void onBackPressed(){if(allOpen){frame.removeView(allPage);allPage=null;allOpen=false;root.setVisibility(View.VISIBLE);loadApps();refresh();homeBox.post(()->{if(homeBox.getChildCount()>0)homeBox.getChildAt(0).requestFocus();});}}
+           public void onBackPressed(){if(allOpen){frame.removeView(allPage);allPage=null;allOpen=false;addMode=false;root.setVisibility(View.VISIBLE);loadApps();refresh();homeBox.post(()->{if(homeBox.getChildCount()>0)homeBox.getChildAt(0).requestFocus();});}}
           }
           EOF5
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v17.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v18.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v17
-          name: تلفزيون الفنار v17
-          files: AlfanarTV-v17.apk
+          tag_name: v18
+          name: تلفزيون الفنار v18
+          files: AlfanarTV-v18.apk
