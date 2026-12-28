@@ -350,7 +350,6 @@ jobs:
         import android.graphics.BitmapFactory
         import android.net.ConnectivityManager
         import android.net.NetworkCapabilities
-        import android.net.Uri
         import android.os.Build
         import android.os.Bundle
         import android.provider.Settings
@@ -393,7 +392,6 @@ jobs:
         import androidx.compose.ui.input.key.onPreviewKeyEvent
         import androidx.compose.ui.input.key.type
         import androidx.compose.ui.layout.ContentScale
-        import androidx.compose.ui.platform.LocalContext
         import androidx.compose.ui.platform.LocalLayoutDirection
         import androidx.compose.ui.res.painterResource
         import androidx.compose.ui.text.font.FontWeight
@@ -618,7 +616,6 @@ jobs:
                     .padding(horizontal = 34.dp, vertical = 18.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Top Bar: Clock 12h + Wi-Fi + Settings + Manage
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -664,7 +661,6 @@ jobs:
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Section 1: Apps (Circular icons like reference TV photo)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -719,7 +715,6 @@ jobs:
                             }
                         }
 
-                        // Section 2: Continue Watching (YouTube / Media)
                         if (showWatchRow) {
                             Text(
                                 text = "متابعة المشاهدة",
@@ -778,7 +773,6 @@ jobs:
                             }
                         }
 
-                        // Section 3: YouTube Row
                         if (showYouTubeRow) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -840,7 +834,6 @@ jobs:
                     }
                 }
 
-                // App Long-Press Menu
                 menuApp?.let { app ->
                     Dialog(onDismissRequest = { menuApp = null }) {
                         Column(
@@ -881,7 +874,6 @@ jobs:
                     }
                 }
 
-                // Manage Dialog
                 if (showManageDialog) {
                     Dialog(onDismissRequest = { showManageDialog = false }) {
                         Column(
@@ -903,7 +895,6 @@ jobs:
                             )
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // Toggles for rows/tabs
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1158,7 +1149,6 @@ jobs:
                     }
                 }
 
-                // Bottom dark gradient overlay
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1598,6 +1588,9 @@ jobs:
         }
         EOF
 
+    - name: Install Pillow
+      run: python3 -m pip install --upgrade pip && python3 -m pip install pillow
+
     - name: Prepare App Icons with Python
       run: |
         cat << 'PYEOF' > process_icons.py
@@ -1613,7 +1606,6 @@ jobs:
         if candidate:
             print("Using custom logo:", candidate)
             src = Image.open(candidate).convert("RGBA")
-            # Center crop to square
             w, h = src.size
             side = min(w, h)
             left = (w - side) // 2
@@ -1624,17 +1616,11 @@ jobs:
             size = 512
             sq = Image.new("RGBA", (size, size), (18, 8, 30, 255))
             d = ImageDraw.Draw(sq)
-            # Rounded dark purple square background
             d.rounded_rectangle([16, 16, size - 16, size - 16], radius=110, fill=(15, 10, 32, 255), outline=(212, 175, 55, 255), width=10)
-            # Golden TV frame
             d.rounded_rectangle([96, 130, size - 96, size - 150], radius=42, fill=(11, 19, 43, 255), outline=(212, 175, 55, 255), width=22)
-            # Cyan neon inner screen
             d.rounded_rectangle([126, 160, size - 126, size - 180], radius=28, outline=(56, 189, 248, 255), width=10)
-            # Play triangle in gold/cyan
             d.polygon([(220, 235), (220, 345), (315, 290)], fill=(253, 230, 138, 255))
-            # TV stand
             d.rectangle([205, size - 115, size - 205, size - 92], fill=(212, 175, 55, 255))
-            # Antenna V shape
             d.line([(210, 128), (256, 82)], fill=(212, 175, 55, 255), width=14)
             d.line([(302, 128), (256, 82)], fill=(212, 175, 55, 255), width=14)
 
@@ -1649,10 +1635,8 @@ jobs:
             resized = sq.resize((px, px), Image.LANCZOS)
             resized.save(f"app/src/main/res/{folder}/ic_launcher.png")
 
-        # Splash logo 512
         sq.resize((512, 512), Image.LANCZOS).save("app/src/main/res/drawable/splash_logo.png")
 
-        # TV Banner 320x180
         banner = Image.new("RGBA", (320, 180), (24, 6, 38, 255))
         logo_small = sq.resize((130, 130), Image.LANCZOS)
         banner.paste(logo_small, (20, 25), logo_small)
