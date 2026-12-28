@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -154,55 +157,6 @@ jobs:
         </resources>
         EOF
 
-        if [ -f icon.png ]; then
-          cp icon.png app/src/main/res/drawable/ic_launcher.png
-          cp icon.png app/src/main/res/drawable/ic_banner.png
-          cp icon.png app/src/main/res/drawable/splash_logo.png
-        elif [ -f logo.png ]; then
-          cp logo.png app/src/main/res/drawable/ic_launcher.png
-          cp logo.png app/src/main/res/drawable/ic_banner.png
-          cp logo.png app/src/main/res/drawable/splash_logo.png
-        else
-          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#140B1E" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#D4AF37" android:pathData="M22,28h64v48h-64z"/>
-              <path android:fillColor="#0B132B" android:pathData="M27,33h54v38h-54z"/>
-              <path android:fillColor="#38BDF8" android:pathData="M40,44h28v4h-28zM44,54h20v4h-20z"/>
-              <path android:fillColor="#D4AF37" android:pathData="M38,80h32v4h-32z"/>
-          </vector>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/ic_banner.xml
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="320dp"
-              android:height="180dp"
-              android:viewportWidth="320"
-              android:viewportHeight="180">
-              <path android:fillColor="#140B1E" android:pathData="M0,0h320v180h-320z"/>
-              <path android:fillColor="#D4AF37" android:pathData="M60,40h200v100h-200z"/>
-              <path android:fillColor="#0B132B" android:pathData="M70,50h180v80h-180z"/>
-          </vector>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/drawable/splash_logo.xml
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="160dp"
-              android:height="160dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#140B1E" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#D4AF37" android:pathData="M22,28h64v48h-64z"/>
-              <path android:fillColor="#0B132B" android:pathData="M27,33h54v38h-54z"/>
-              <path android:fillColor="#38BDF8" android:pathData="M40,44h28v4h-28zM44,54h20v4h-20z"/>
-          </vector>
-          EOF
-        fi
-
         cat << 'EOF' > app/src/main/java/com/alfanar/tvlauncher/MainActivity.kt
         package com.alfanar.tvlauncher
 
@@ -222,6 +176,7 @@ jobs:
         import androidx.compose.foundation.Image
         import androidx.compose.foundation.background
         import androidx.compose.foundation.border
+        import androidx.compose.foundation.clickable
         import androidx.compose.foundation.combinedClickable
         import androidx.compose.foundation.layout.*
         import androidx.compose.foundation.lazy.LazyRow
@@ -237,6 +192,7 @@ jobs:
         import androidx.compose.ui.focus.focusRequester
         import androidx.compose.ui.focus.onFocusChanged
         import androidx.compose.ui.geometry.Offset
+        import androidx.compose.ui.geometry.Size
         import androidx.compose.ui.graphics.Brush
         import androidx.compose.ui.graphics.Color
         import androidx.compose.ui.graphics.ImageBitmap
@@ -458,7 +414,6 @@ jobs:
                     .padding(horizontal = 30.dp, vertical = 18.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Top Bar (No Search / No Google Dots): 12h Clock + Wi-Fi + Settings + Manage
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -492,10 +447,8 @@ jobs:
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxSize()
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        // Left Sidebar
                         Column(
                             modifier = Modifier
                                 .width(98.dp)
@@ -529,14 +482,12 @@ jobs:
 
                         Spacer(modifier = Modifier.width(18.dp))
 
-                        // Right Content Rows
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            // Row 1: Installed Apps Tiles
                             if (visibleApps.isEmpty()) {
                                 Box(
                                     modifier = Modifier
@@ -570,7 +521,6 @@ jobs:
                                 }
                             }
 
-                            // Row 2: Play Next
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -585,7 +535,6 @@ jobs:
                                 }
                             }
 
-                            // Row 3: Trending
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -603,7 +552,6 @@ jobs:
                     }
                 }
 
-                // Quick Menu Dialog for Long-Press on an App
                 menuApp?.let { app ->
                     Dialog(onDismissRequest = { menuApp = null }) {
                         Column(
@@ -644,7 +592,6 @@ jobs:
                     }
                 }
 
-                // Manage / Add / Reorder Dialog
                 if (showManageDialog) {
                     Dialog(onDismissRequest = { showManageDialog = false }) {
                         Column(
@@ -775,7 +722,7 @@ jobs:
                     sweepAngle = 90f,
                     useCenter = false,
                     topLeft = Offset(w * 0.28f, h * 0.40f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.44f, h * 0.44f),
+                    size = Size(w * 0.44f, h * 0.44f),
                     style = stroke
                 )
                 drawArc(
@@ -784,7 +731,7 @@ jobs:
                     sweepAngle = 90f,
                     useCenter = false,
                     topLeft = Offset(w * 0.12f, h * 0.18f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.76f),
+                    size = Size(w * 0.76f, h * 0.76f),
                     style = stroke
                 )
             }
@@ -810,7 +757,7 @@ jobs:
                         shape = RoundedCornerShape(50)
                     )
                     .onFocusChanged { focused = it.isFocused }
-                    .combinedClickable(onClick = onClick)
+                    .clickable(onClick = onClick)
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -845,7 +792,7 @@ jobs:
                     .width(86.dp)
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .onFocusChanged { focused = it.isFocused }
-                    .combinedClickable(onClick = onClick)
+                    .clickable(onClick = onClick)
                     .padding(vertical = 4.dp)
             ) {
                 Box(
@@ -943,7 +890,6 @@ jobs:
             }
         }
 
-        @OptIn(ExperimentalFoundationApi::class)
         @Composable
         fun MediaLandscapeCard(
             card: MediaCard,
@@ -965,7 +911,7 @@ jobs:
                         color = if (focused) Color.White else Color(0x33FFFFFF),
                         shape = RoundedCornerShape(8.dp)
                     )
-                    .combinedClickable(onClick = onClick)
+                    .clickable(onClick = onClick)
                     .padding(12.dp)
             ) {
                 Column(
@@ -998,7 +944,6 @@ jobs:
             }
         }
 
-        @OptIn(ExperimentalFoundationApi::class)
         @Composable
         fun DialogButton(
             text: String,
@@ -1017,7 +962,7 @@ jobs:
                         shape = RoundedCornerShape(10.dp)
                     )
                     .onFocusChanged { focused = it.isFocused }
-                    .combinedClickable(onClick = onClick)
+                    .clickable(onClick = onClick)
                     .padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1030,7 +975,6 @@ jobs:
             }
         }
 
-        @OptIn(ExperimentalFoundationApi::class)
         @Composable
         fun ManageAppChip(
             label: String,
@@ -1048,7 +992,7 @@ jobs:
                         shape = RoundedCornerShape(8.dp)
                     )
                     .onFocusChanged { focused = it.isFocused }
-                    .combinedClickable(onClick = onClick)
+                    .clickable(onClick = onClick)
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
                 Text(
@@ -1137,11 +1081,85 @@ jobs:
         }
         EOF
 
+    - name: Prepare App Icons
+      run: |
+        ICON_FILE=""
+        for f in icon.png icon.jpg icon.jpeg logo.png logo.jpg logo.jpeg alfanar.png alfanar.jpg; do
+          if [ -f "$f" ]; then
+            ICON_FILE="$f"
+            break
+          fi
+        done
+
+        if [ -n "$ICON_FILE" ]; then
+          EXT="${ICON_FILE##*.}"
+          cp "$ICON_FILE" "app/src/main/res/drawable/ic_launcher.$EXT"
+          cp "$ICON_FILE" "app/src/main/res/drawable/ic_banner.$EXT"
+          cp "$ICON_FILE" "app/src/main/res/drawable/splash_logo.$EXT"
+          echo "Using custom icon: $ICON_FILE"
+        else
+          echo "No custom icon found, using fallback vector icon"
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#140B1E" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#D4AF37" android:pathData="M22,28h64v48h-64z"/>
+              <path android:fillColor="#0B132B" android:pathData="M27,33h54v38h-54z"/>
+              <path android:fillColor="#38BDF8" android:pathData="M40,44h28v4h-28zM44,54h20v4h-20z"/>
+              <path android:fillColor="#D4AF37" android:pathData="M38,80h32v4h-32z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_banner.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="320dp"
+              android:height="180dp"
+              android:viewportWidth="320"
+              android:viewportHeight="180">
+              <path android:fillColor="#140B1E" android:pathData="M0,0h320v180h-320z"/>
+              <path android:fillColor="#D4AF37" android:pathData="M60,40h200v100h-200z"/>
+              <path android:fillColor="#0B132B" android:pathData="M70,50h180v80h-180z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/splash_logo.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="160dp"
+              android:height="160dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#140B1E" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#D4AF37" android:pathData="M22,28h64v48h-64z"/>
+              <path android:fillColor="#0B132B" android:pathData="M27,33h54v38h-54z"/>
+              <path android:fillColor="#38BDF8" android:pathData="M40,44h28v4h-28zM44,54h20v4h-20z"/>
+          </vector>
+          EOF
+        fi
+
     - name: Build APK
       run: gradle assembleDebug --no-daemon
+
+    - name: Copy APK with clean name
+      run: cp app/build/outputs/apk/debug/app-debug.apk Alfanar-TV-Launcher.apk
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: alfanar-tv-launcher-apk
-        path: app/build/outputs/apk/debug/app-debug.apk
+        path: Alfanar-TV-Launcher.apk
+
+    - name: Create Release with Direct APK Download
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v3.0-${{ github.run_number }}
+        name: الفنار TV Launcher v3.0 (بناء ${{ github.run_number }})
+        body: |
+          تطبيق الفنار TV Launcher بواجهة Google TV عربية.
+          - تحكم بحذف ونقل وإضافة أيقونات القائمة الرئيسية.
+          - ساعة 12 + واي فاي + إعدادات.
+          - ملف APK مباشر جاهز للتثبيت.
+        files: Alfanar-TV-Launcher.apk
+        make_latest: true
