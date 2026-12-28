@@ -88,8 +88,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 6
-                versionName = "6.0"
+                versionCode = 7
+                versionName = "7.0"
             }
 
             buildTypes {
@@ -517,8 +517,7 @@ jobs:
                 ordered
             }
 
-            // **الإصلاح 1:** تحويل القائمة إلى MutableList لضمان توافق الأنواع
-            var orderedApps by remember { mutableStateOf(initialOrder.toMutableList()) }
+            var orderedApps by remember { mutableStateOf<List<AppInfo>>(initialOrder) }
             val visibleApps = orderedApps.filter { it.packageName !in hiddenSet }
             val hiddenApps = orderedApps.filter { it.packageName in hiddenSet }
 
@@ -572,7 +571,7 @@ jobs:
             }
 
             fun saveOrder(newOrder: List<AppInfo>) {
-                orderedApps = newOrder.toMutableList()
+                orderedApps = newOrder
                 prefs.edit().putString("app_order", newOrder.joinToString("|") { it.packageName }).apply()
             }
 
@@ -657,7 +656,7 @@ jobs:
 
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -806,8 +805,7 @@ jobs:
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f)
-                                    .heightIn(min = 120.dp, max = 140.dp),
+                                    .height(126.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 contentPadding = PaddingValues(horizontal = 6.dp)
@@ -930,7 +928,10 @@ jobs:
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 DialogButtonSmall(
                                     text = "منح إذن متابعة المشاهدة (YouTube)",
                                     accent = Color(0xFF0D9488)
@@ -1421,7 +1422,7 @@ jobs:
             var focused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .width(270.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (focused) accent else accent.copy(alpha = 0.75f))
                     .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
@@ -1663,8 +1664,8 @@ jobs:
     - name: Create Release with Direct APK Download
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v6.0-${{ github.run_number }}
-        name: الفنار TV Launcher v6.0 (بناء ${{ github.run_number }})
+        tag_name: v7.0-${{ github.run_number }}
+        name: الفنار TV Launcher v7.0 (بناء ${{ github.run_number }})
         body: |
           تطبيق الفنار TV Launcher بواجهة Google TV عربية.
           - أيقونات دائرية مرتبة مثل واجهة الأندرويد TV.
