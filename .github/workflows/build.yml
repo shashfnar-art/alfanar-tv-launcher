@@ -16,12 +16,24 @@ jobs:
           include ':app'
           EOF
           cat > build.gradle <<'EOF'
-          buildscript{repositories{google();mavenCentral()}dependencies{classpath 'com.android.tools.build:gradle:8.5.2'}}
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+          }
           EOF
           cat > app/build.gradle <<'EOF'
-          plugins{id 'com.android.application'}
-          android{namespace 'com.alfanar.tvlauncher';compileSdk 34
-           defaultConfig{applicationId 'com.alfanar.tvlauncher';minSdk 23;targetSdk 34;versionCode 47;versionName '13.0'}}
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.alfanar.tvlauncher'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.alfanar.tvlauncher'
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 48
+                  versionName '13.0'
+              }
+          }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -134,4 +146,4 @@ jobs:
       - name: Release APK
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          gh release create v13.0-47 Alfanar-TV-Launcher.apk --title "Alfanar Launcher" --notes "APK"
+          gh release create v13.0-48 Alfanar-TV-Launcher.apk --title "Alfanar Launcher" --notes "APK"
