@@ -1,4 +1,4 @@
-name: Build Alfanar TV Launcher
+name: Build Alfanar TV Launcher (Google TV Style)
 
 on:
   push:
@@ -19,14 +19,492 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.7'
 
-    - name: Build with Gradle
-      run: ./gradlew assembleDebug
+    - name: Generate Alfanar TV Launcher Project
+      run: |
+        mkdir -p app/src/main/java/com/alfanar/tvlauncher
+        mkdir -p app/src/main/res/drawable
+        mkdir -p app/src/main/res/values
 
-    - name: Upload APK
+        cat << 'EOF' > settings.gradle.kts
+        pluginManagement {
+            repositories {
+                google()
+                mavenCentral()
+                gradlePluginPortal()
+            }
+        }
+        dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+                google()
+                mavenCentral()
+            }
+        }
+        rootProject.name = "AlfanarTVLauncher"
+        include(":app")
+        EOF
+
+        cat << 'EOF' > build.gradle.kts
+        plugins {
+            id("com.android.application") version "8.5.2" apply false
+            id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+            id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+        }
+        EOF
+
+        cat << 'EOF' > gradle.properties
+        org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+        android.useAndroidX=true
+        kotlin.code.style=official
+        android.nonTransitiveRClass=true
+        EOF
+
+        cat << 'EOF' > app/build.gradle.kts
+        plugins {
+            id("com.android.application")
+            id("org.jetbrains.kotlin.android")
+            id("org.jetbrains.kotlin.plugin.compose")
+        }
+
+        android {
+            namespace = "com.alfanar.tvlauncher"
+            compileSdk = 34
+
+            defaultConfig {
+                applicationId = "com.alfanar.tvlauncher"
+                minSdk = 21
+                targetSdk = 34
+                versionCode = 1
+                versionName = "1.0"
+            }
+
+            buildTypes {
+                release {
+                    isMinifyEnabled = false
+                }
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_17
+                targetCompatibility = JavaVersion.VERSION_17
+            }
+            kotlinOptions {
+                jvmTarget = "17"
+            }
+            buildFeatures {
+                compose = true
+            }
+        }
+
+        dependencies {
+            implementation("androidx.core:core-ktx:1.13.1")
+            implementation("androidx.activity:activity-compose:1.9.2")
+            implementation("androidx.compose.ui:ui:1.6.8")
+            implementation("androidx.compose.ui:ui-graphics:1.6.8")
+            implementation("androidx.compose.foundation:foundation:1.6.8")
+            implementation("androidx.tv:tv-foundation:1.0.0")
+            implementation("androidx.tv:tv-material:1.0.0")
+        }
+        EOF
+
+        cat << 'EOF' > app/src/main/AndroidManifest.xml
+        <?xml version="1.0" encoding="utf-8"?>
+        <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+            xmlns:tools="http://schemas.android.com/tools">
+
+            <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
+                tools:ignore="QueryAllPackagesPermission" />
+            <uses-feature android:name="android.software.leanback" android:required="false" />
+            <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+            <application
+                android:allowBackup="true"
+                android:banner="@drawable/ic_banner"
+                android:icon="@drawable/ic_launcher"
+                android:label="@string/app_name"
+                android:supportsRtl="true"
+                android:theme="@android:style/Theme.Material.NoActionBar">
+                <activity
+                    android:name=".MainActivity"
+                    android:exported="true"
+                    android:launchMode="singleTask"
+                    android:screenOrientation="landscape">
+                    <intent-filter>
+                        <action android:name="android.intent.action.MAIN" />
+                        <category android:name="android.intent.category.HOME" />
+                        <category android:name="android.intent.category.DEFAULT" />
+                        <category android:name="android.intent.category.LAUNCHER" />
+                        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                    </intent-filter>
+                </activity>
+            </application>
+        </manifest>
+        EOF
+
+        cat << 'EOF' > app/src/main/res/values/strings.xml
+        <resources>
+            <string name="app_name">Alfanar TV</string>
+        </resources>
+        EOF
+
+        cat << 'EOF' > app/src/main/res/drawable/ic_launcher.xml
+        <vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path android:fillColor="#0B0F17" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#3B82F6" android:pathData="M22,30h64v42h-64z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M48,44l16,7l-16,7z"/>
+            <path android:fillColor="#94A3B8" android:pathData="M38,78h32v4h-32z"/>
+        </vector>
+        EOF
+
+        cat << 'EOF' > app/src/main/res/drawable/ic_banner.xml
+        <vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="320dp"
+            android:height="180dp"
+            android:viewportWidth="320"
+            android:viewportHeight="180">
+            <path android:fillColor="#0F172A" android:pathData="M0,0h320v180h-320z"/>
+            <path android:fillColor="#3B82F6" android:pathData="M20,110h280v10h-280z"/>
+        </vector>
+        EOF
+
+        cat << 'EOF' > app/src/main/java/com/alfanar/tvlauncher/MainActivity.kt
+        package com.alfanar.tvlauncher
+
+        import android.content.ComponentName
+        import android.content.Context
+        import android.content.Intent
+        import android.os.Bundle
+        import android.provider.Settings
+        import androidx.activity.ComponentActivity
+        import androidx.activity.compose.setContent
+        import androidx.compose.animation.core.animateFloatAsState
+        import androidx.compose.foundation.Image
+        import androidx.compose.foundation.background
+        import androidx.compose.foundation.border
+        import androidx.compose.foundation.clickable
+        import androidx.compose.foundation.focusable
+        import androidx.compose.foundation.layout.*
+        import androidx.compose.foundation.shape.RoundedCornerShape
+        import androidx.compose.runtime.*
+        import androidx.compose.ui.Alignment
+        import androidx.compose.ui.Modifier
+        import androidx.compose.ui.draw.clip
+        import androidx.compose.ui.focus.onFocusChanged
+        import androidx.compose.ui.graphics.Brush
+        import androidx.compose.ui.graphics.Color
+        import androidx.compose.ui.graphics.ImageBitmap
+        import androidx.compose.ui.graphics.asImageBitmap
+        import androidx.compose.ui.graphics.graphicsLayer
+        import androidx.compose.ui.layout.ContentScale
+        import androidx.compose.ui.text.font.FontWeight
+        import androidx.compose.ui.unit.dp
+        import androidx.compose.ui.unit.sp
+        import androidx.core.graphics.drawable.toBitmap
+        import androidx.tv.foundation.lazy.list.TvLazyRow
+        import androidx.tv.foundation.lazy.list.items
+        import androidx.tv.material3.ExperimentalTvMaterial3Api
+        import androidx.tv.material3.MaterialTheme
+        import androidx.tv.material3.Text
+        import java.text.SimpleDateFormat
+        import java.util.Date
+        import java.util.Locale
+
+        data class AppInfo(
+            val label: String,
+            val packageName: String,
+            val activityName: String,
+            val icon: ImageBitmap?
+        )
+
+        class MainActivity : ComponentActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+                super.onCreate(savedInstanceState)
+                setContent {
+                    MaterialTheme {
+                        GoogleTvHomeScreen(
+                            context = this,
+                            onOpenSettings = {
+                                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        @OptIn(ExperimentalTvMaterial3Api::class)
+        @Composable
+        fun GoogleTvHomeScreen(context: Context, onOpenSettings: () -> Unit) {
+            val apps = remember { loadInstalledApps(context) }
+            var clock by remember { mutableStateOf(currentTime()) }
+
+            LaunchedEffect(Unit) {
+                while (true) {
+                    clock = currentTime()
+                    kotlinx.coroutines.delay(30000)
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0B0F17), Color(0xFF141C2B), Color(0xFF090D14))
+                        )
+                    )
+                    .padding(horizontal = 36.dp, vertical = 24.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Top Bar (Google TV Style)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Alfanar TV",
+                                color = Color.White,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = "الرئيسية",
+                                color = Color(0xFF60A5FA),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = clock,
+                                color = Color(0xFFCBD5E1),
+                                fontSize = 16.sp
+                            )
+                            Spacer(modifier = Modifier.width(20.dp))
+                            TopPillButton(text = "الإعدادات", onClick = onOpenSettings)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Hero / Featured Banner
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF1D4ED8), Color(0xFF0F172A))
+                                )
+                            )
+                            .border(1.dp, Color(0xFF334155), RoundedCornerShape(20.dp))
+                            .padding(24.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.align(Alignment.CenterStart)
+                        ) {
+                            Text(
+                                text = "Alfanar TV Launcher",
+                                color = Color.White,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "واجهة ذكية بأسلوب Google TV • تحكم كامل بالريموت",
+                                color = Color(0xFFDBEAFE),
+                                fontSize = 15.sp
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "عدد التطبيقات المثبتة: ${apps.size}",
+                                color = Color(0xFF93C5FD),
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(28.dp))
+
+                    // Main Apps Row
+                    Text(
+                        text = "تطبيقاتك",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    TvLazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        items(apps) { app ->
+                            TvAppCard(app = app) {
+                                launchApp(context, app)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Bottom Dock (Glassmorphism bar)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xCC111827))
+                            .border(1.dp, Color(0xFF273244), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "Dock", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        apps.take(6).forEach { app ->
+                            Text(
+                                text = app.label,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        @Composable
+        fun TopPillButton(text: String, onClick: () -> Unit) {
+            var focused by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (focused) Color(0xFF3B82F6) else Color(0xFF1E293B))
+                    .border(1.dp, if (focused) Color.White else Color(0xFF334155), RoundedCornerShape(50))
+                    .onFocusChanged { focused = it.isFocused }
+                    .focusable()
+                    .clickable { onClick() }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(text = text, color = Color.White, fontSize = 14.sp)
+            }
+        }
+
+        @Composable
+        fun TvAppCard(app: AppInfo, onClick: () -> Unit) {
+            var focused by remember { mutableStateOf(false) }
+            val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "scale")
+
+            Column(
+                modifier = Modifier
+                    .padding(10.dp)
+                    .width(112.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .onFocusChanged { focused = it.isFocused }
+                    .focusable()
+                    .clickable { onClick() },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF1E293B))
+                        .border(
+                            width = if (focused) 2.5.dp else 1.dp,
+                            color = if (focused) Color.White else Color(0xFF334155),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (app.icon != null) {
+                        Image(
+                            bitmap = app.icon,
+                            contentDescription = app.label,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = app.label,
+                    color = if (focused) Color.White else Color(0xFFCBD5E1),
+                    fontSize = 13.sp,
+                    maxLines = 1
+                )
+            }
+        }
+
+        fun currentTime(): String =
+            SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+
+        fun loadInstalledApps(context: Context): List<AppInfo> {
+            val pm = context.packageManager
+            val leanbackIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+            }
+            val launcherIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+
+            val resolved = (pm.queryIntentActivities(leanbackIntent, 0) +
+                pm.queryIntentActivities(launcherIntent, 0))
+                .distinctBy { it.activityInfo.packageName }
+                .filter { it.activityInfo.packageName != context.packageName }
+
+            return resolved.map { info ->
+                val iconBitmap = try {
+                    info.loadIcon(pm).toBitmap(96, 96).asImageBitmap()
+                } catch (e: Exception) {
+                    null
+                }
+                AppInfo(
+                    label = info.loadLabel(pm).toString(),
+                    packageName = info.activityInfo.packageName,
+                    activityName = info.activityInfo.name,
+                    icon = iconBitmap
+                )
+            }.sortedBy { it.label.lowercase() }
+        }
+
+        fun launchApp(context: Context, app: AppInfo) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launchIntent)
+            } else {
+                val intent = Intent().apply {
+                    component = ComponentName(app.packageName, app.activityName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }
+        }
+        EOF
+
+    - name: Build APK
+      run: gradle assembleDebug --no-daemon
+
+    - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: app-debug
+        name: alfanar-tv-launcher-apk
         path: app/build/outputs/apk/debug/app-debug.apk
