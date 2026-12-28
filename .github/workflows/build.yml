@@ -88,8 +88,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 10
-                versionName = "10.0"
+                versionCode = 11
+                versionName = "11.0"
             }
 
             buildTypes {
@@ -181,7 +181,6 @@ jobs:
         import androidx.compose.foundation.background
         import androidx.compose.foundation.border
         import androidx.compose.foundation.clickable
-        import androidx.compose.foundation.combinedClickable
         import androidx.compose.foundation.focusable
         import androidx.compose.foundation.layout.*
         import androidx.compose.foundation.lazy.LazyRow
@@ -194,7 +193,6 @@ jobs:
         import androidx.compose.material3.Text
         import androidx.compose.runtime.*
         import androidx.compose.ui.Alignment
-        import androidx.compose.ui.ExperimentalComposeUiApi
         import androidx.compose.ui.Modifier
         import androidx.compose.ui.draw.clip
         import androidx.compose.ui.focus.FocusRequester
@@ -212,7 +210,6 @@ jobs:
         import androidx.compose.ui.input.key.Key
         import androidx.compose.ui.input.key.KeyEventType
         import androidx.compose.ui.input.key.key
-        import androidx.compose.ui.input.key.nativeKeyEvent
         import androidx.compose.ui.input.key.onPreviewKeyEvent
         import androidx.compose.ui.input.key.type
         import androidx.compose.ui.layout.ContentScale
@@ -403,7 +400,6 @@ jobs:
                     .padding(horizontal = 30.dp, vertical = 18.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // TOP BAR
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -453,7 +449,6 @@ jobs:
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // MAIN BODY: Left Red 3x3 Apps Button + Right Apps Row ONLY
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -535,7 +530,6 @@ jobs:
                     }
                 }
 
-                // ALL APPS FULL OVERLAY
                 if (showAllAppsOverlay) {
                     Dialog(
                         onDismissRequest = { showAllAppsOverlay = false },
@@ -597,7 +591,7 @@ jobs:
                                                 if (app.packageName in hiddenSet) {
                                                     restoreApp(app.packageName)
                                                 } else {
-                                                    hideApp(app.packageName)
+                                                    hideApp(app)
                                                     showAllAppsOverlay = false
                                                 }
                                             }
@@ -609,7 +603,6 @@ jobs:
                     }
                 }
 
-                // LONG-PRESS MENU (Move / Delete)
                 menuApp?.let { app ->
                     Dialog(onDismissRequest = { menuApp = null }) {
                         Column(
@@ -650,7 +643,6 @@ jobs:
                     }
                 }
 
-                // MANAGE DIALOG
                 if (showManageDialog) {
                     Dialog(onDismissRequest = { showManageDialog = false }) {
                         Column(
@@ -749,7 +741,6 @@ jobs:
             }
         }
 
-        @OptIn(ExperimentalComposeUiApi::class)
         @Composable
         fun RemoteAppCard(
             app: AppInfo,
@@ -771,9 +762,8 @@ jobs:
                     .onPreviewKeyEvent { ev ->
                         when {
                             ev.type == KeyEventType.KeyDown && (ev.key == Key.DirectionCenter || ev.key == Key.Enter) -> {
-                                if (ev.nativeKeyEvent.repeatCount == 0) {
+                                if (pressJob == null) {
                                     longPressed = false
-                                    pressJob?.cancel()
                                     pressJob = scope.launch {
                                         delay(550)
                                         longPressed = true
@@ -1177,8 +1167,8 @@ jobs:
     - name: Create Release with Direct APK Download
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v10.0-${{ github.run_number }}
-        name: الفنار TV Launcher v10.0 (بناء ${{ github.run_number }})
+        tag_name: v11.0-${{ github.run_number }}
+        name: الفنار TV Launcher v11.0 (بناء ${{ github.run_number }})
         body: |
           تطبيق الفنار TV Launcher:
           - حذف الأسطر السفلية الوهمية.
