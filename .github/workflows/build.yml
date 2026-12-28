@@ -21,7 +21,7 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins{id 'com.android.application'}
           android{namespace 'com.alfanar.tvlauncher';compileSdk 34
-           defaultConfig{applicationId 'com.alfanar.tvlauncher';minSdk 23;targetSdk 34;versionCode 1;versionName '1.0'}}
+           defaultConfig{applicationId 'com.alfanar.tvlauncher';minSdk 23;targetSdk 34;versionCode 47;versionName '13.0'}}
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -37,102 +37,101 @@ jobs:
           EOF
           cat > app/src/main/java/com/alfanar/tvlauncher/MainActivity.java <<'EOF'
 
-          package com.alfanar.tvlauncher;
-          import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.Bundle;import android.view.*;import android.widget.*;import java.util.*;
-          public class MainActivity extends Activity{
-           SharedPreferences sp;LinearLayout appsRow,ytRow;List<String> pinned=new ArrayList<>();int moveIdx=-1;boolean showYT=true;
-           protected void onCreate(Bundle b){super.onCreate(b);sp=getSharedPreferences("l",0);showYT=sp.getBoolean("yt",true);
-            String p=sp.getString("pinned","");if(!p.isEmpty())pinned.addAll(Arrays.asList(p.split(",")));
-            if(pinned.isEmpty()){for(App a:allApps()){pinned.add(a.pkg);if(pinned.size()>=8)break;}save();}
-            home();}
-           void save(){sp.edit().putString("pinned",String.join(",",pinned)).putBoolean("yt",showYT).apply();}
-           static class App{String name,pkg;Drawable icon;}
-           List<App> allApps(){List<App> out=new ArrayList<>();Set<String> seen=new HashSet<>();PackageManager pm=getPackageManager();
-            for(String cat:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(cat);
-             for(ResolveInfo r:pm.queryIntentActivities(i,0)){String pkg=r.activityInfo.packageName;if(pkg.equals(getPackageName())||seen.contains(pkg))continue;seen.add(pkg);
-              App a=new App();a.pkg=pkg;a.name=r.loadLabel(pm).toString();a.icon=r.loadIcon(pm);out.add(a);}}
-            Collections.sort(out,(x,y)->x.name.compareToIgnoreCase(y.name));return out;}
-           App find(String pkg){for(App a:allApps())if(a.pkg.equals(pkg))return a;return null;}
-           TextView tv(String s,int sz){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(sz);return t;}
-           GradientDrawable round(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(r);return g;}
-           void frame(View v,boolean has){GradientDrawable g=new GradientDrawable();g.setColor(Color.TRANSPARENT);g.setStroke(has?8:0,Color.WHITE);g.setCornerRadius(36);v.setForeground(g);v.setScaleX(has?1.07f:1f);v.setScaleY(has?1.07f:1f);}
-           LinearLayout card(App a,int idx){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setPadding(14,14,14,10);
-            c.setBackground(round(Color.argb(235,255,255,255),28));c.setFocusable(true);c.setClickable(true);
-            ImageView im=new ImageView(this);im.setImageDrawable(a.icon);c.addView(im,new LinearLayout.LayoutParams(110,110));
-            TextView t=tv(a.name,15);t.setTextColor(Color.BLACK);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setGravity(Gravity.CENTER);c.addView(t,new LinearLayout.LayoutParams(190,-2));
-            c.setOnFocusChangeListener((v,has)->frame(v,has));
-            c.setOnClickListener(v->{if(moveIdx>=0){moveIdx=-1;Toast.makeText(this,"ثبت",0).show();home();}else launch(a.pkg);});
-            c.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(a.name).setItems(new String[]{"نقل","حذف من الرئيسية"},(d,w)->{
-             if(w==0){moveIdx=idx;Toast.makeText(this,"حرك يمين ويسار واوكي يثبت",1).show();}
-             else{pinned.remove(a.pkg);save();home();}}).show();return true;});
-            return c;}
-           void launch(String pkg){Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
-            if(i!=null)startActivity(i);else Toast.makeText(this,"ما يفتح",0).show();}
-           LinearLayout sideBtn(String icon,String label,Runnable r){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setFocusable(true);c.setClickable(true);
-            TextView ic=tv(icon,34);ic.setGravity(Gravity.CENTER);ic.setBackground(round(Color.rgb(220,38,38),90));c.addView(ic,new LinearLayout.LayoutParams(96,96));
-            TextView t=tv(label,16);t.setGravity(Gravity.CENTER);c.addView(t);
-            c.setOnFocusChangeListener((v,has)->frame(v,has));c.setOnClickListener(v->r.run());return c;}
-           void home(){FrameLayout root=new FrameLayout(this);
-            GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(76,0,130),Color.rgb(190,0,140)});root.setBackground(bg);
-            LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(36,24,36,24);
-            LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-            TextView clock=tv(new java.text.SimpleDateFormat("hh:mm a").format(new Date()),30);clock.setTypeface(Typeface.DEFAULT_BOLD);
-            TextView set=tv("⚙",30);set.setFocusable(true);set.setClickable(true);set.setOnFocusChangeListener((v,h)->frame(v,h));
-            set.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
-            top.addView(clock);top.addView(set,new LinearLayout.LayoutParams(70,70));top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            top.addView(tv("تلفزيون الفنار",30));page.addView(top);
-            LinearLayout body=new LinearLayout(this);body.setPadding(0,30,0,0);
-            LinearLayout main=new LinearLayout(this);main.setOrientation(LinearLayout.VERTICAL);
-            main.addView(tv("التطبيقات",22));
-            HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);appsRow=new LinearLayout(this);
-            int i=0;for(String pkg:pinned){App a=find(pkg);if(a==null)continue;LinearLayout c=card(a,i++);
-             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(220,210);lp.setMargins(8,12,8,12);appsRow.addView(c,lp);}
-            hs.addView(appsRow);main.addView(hs);
-            if(showYT){TextView yh=tv("يوتيوب العراق  (ضغطة مطولة للحذف)",22);yh.setFocusable(true);
-             yh.setOnLongClickListener(v->{showYT=false;save();home();return true;});main.addView(yh);
-             HorizontalScrollView hs2=new HorizontalScrollView(this);hs2.setHorizontalScrollBarEnabled(false);ytRow=new LinearLayout(this);
-             String[] qs={"اخبار العراق اليوم","مسلسلات عراقية","اغاني عراقية","رياضة عراقية","برامج عراقية"};
-             for(String q:qs){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);
-              c.setBackground(round(Color.rgb(20,20,30),24));c.setFocusable(true);c.setClickable(true);
-              c.addView(tv("▶",40));TextView t=tv(q,17);t.setGravity(Gravity.CENTER);c.addView(t);
-              c.setOnFocusChangeListener((v,h)->frame(v,h));
-              c.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q))));}catch(Exception e){}});
-              LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(300,190);lp.setMargins(8,12,8,12);ytRow.addView(c,lp);}
-             hs2.addView(ytRow);main.addView(hs2);}
-            body.addView(main,new LinearLayout.LayoutParams(0,-2,1));
-            LinearLayout side=new LinearLayout(this);side.setOrientation(LinearLayout.VERTICAL);side.setGravity(Gravity.CENTER_HORIZONTAL);side.setPadding(24,0,0,0);
-            side.addView(sideBtn("▦","كل التطبيقات",()->allScreen()));
-            LinearLayout yb=sideBtn("▶","يوتيوب",()->{if(!showYT){showYT=true;save();home();}});
-            side.addView(yb);side.addView(sideBtn("⚙","الاعدادات",()->startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS))));
-            body.addView(side,new LinearLayout.LayoutParams(210,-2));
-            page.addView(body);root.addView(page);setContentView(root);
-            if(appsRow.getChildCount()>0)appsRow.getChildAt(0).requestFocus();}
-           void allScreen(){ScrollView sv=new ScrollView(this);sv.setBackgroundColor(Color.rgb(30,0,50));
-            GridLayout g=new GridLayout(this);g.setColumnCount(6);g.setPadding(30,30,30,30);
-            for(App a:allApps()){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setPadding(10,10,10,10);
-             c.setBackground(round(Color.argb(235,255,255,255),24));c.setFocusable(true);c.setClickable(true);
-             ImageView im=new ImageView(this);im.setImageDrawable(a.icon);c.addView(im,new LinearLayout.LayoutParams(90,90));
-             TextView t=tv(a.name+(pinned.contains(a.pkg)?" ✓":""),14);t.setTextColor(Color.BLACK);t.setSingleLine(true);t.setGravity(Gravity.CENTER);c.addView(t,new LinearLayout.LayoutParams(180,-2));
-             c.setOnFocusChangeListener((v,h)->frame(v,h));
-             c.setOnClickListener(v->{if(pinned.contains(a.pkg))pinned.remove(a.pkg);else pinned.add(a.pkg);save();allScreen();});
-             c.setOnLongClickListener(v->{launch(a.pkg);return true;});
-             GridLayout.LayoutParams lp=new GridLayout.LayoutParams();lp.width=210;lp.height=190;lp.setMargins(8,8,8,8);g.addView(c,lp);}
-            sv.addView(g);setContentView(sv);if(g.getChildCount()>0)g.getChildAt(0).requestFocus();}
-           public boolean dispatchKeyEvent(KeyEvent e){if(moveIdx>=0&&e.getAction()==KeyEvent.ACTION_DOWN){
-             int dir=e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?1:e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT?-1:0;
-             if(dir!=0){int n=moveIdx+dir;if(n>=0&&n<pinned.size()){Collections.swap(pinned,moveIdx,n);moveIdx=n;save();home();
-               final int f=n;appsRow.post(()->{if(f<appsRow.getChildCount())appsRow.getChildAt(f).requestFocus();});}return true;}}
-            return super.dispatchKeyEvent(e);}
-           public void onBackPressed(){home();}
-          }
+package com.alfanar.tvlauncher;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.Bundle;import android.view.*;import android.widget.*;import java.util.*;
+public class MainActivity extends Activity{
+ SharedPreferences sp;LinearLayout appsRow,ytRow;List<String> pinned=new ArrayList<>();int moveIdx=-1;boolean showYT=true;
+ protected void onCreate(Bundle b){super.onCreate(b);sp=getSharedPreferences("l",0);showYT=sp.getBoolean("yt",true);
+  String p=sp.getString("pinned","");if(!p.isEmpty())pinned.addAll(Arrays.asList(p.split(",")));
+  if(pinned.isEmpty()){for(App a:allApps()){pinned.add(a.pkg);if(pinned.size()>=8)break;}save();}
+  home();}
+ void save(){sp.edit().putString("pinned",String.join(",",pinned)).putBoolean("yt",showYT).apply();}
+ static class App{String name,pkg;Drawable icon;}
+ List<App> allApps(){List<App> out=new ArrayList<>();Set<String> seen=new HashSet<>();PackageManager pm=getPackageManager();
+  for(String cat:new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}){Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(cat);
+   for(ResolveInfo r:pm.queryIntentActivities(i,0)){String pkg=r.activityInfo.packageName;if(pkg.equals(getPackageName())||seen.contains(pkg))continue;seen.add(pkg);
+    App a=new App();a.pkg=pkg;a.name=r.loadLabel(pm).toString();a.icon=r.loadIcon(pm);out.add(a);}}
+  Collections.sort(out,(x,y)->x.name.compareToIgnoreCase(y.name));return out;}
+ App find(String pkg){for(App a:allApps())if(a.pkg.equals(pkg))return a;return null;}
+ TextView tv(String s,int sz){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(sz);return t;}
+ GradientDrawable round(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(r);return g;}
+ void frame(View v,boolean has){GradientDrawable g=new GradientDrawable();g.setColor(Color.TRANSPARENT);g.setStroke(has?8:0,Color.WHITE);g.setCornerRadius(36);v.setForeground(g);v.setScaleX(has?1.07f:1f);v.setScaleY(has?1.07f:1f);}
+ LinearLayout card(App a,int idx){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setPadding(14,14,14,10);
+  c.setBackground(round(Color.argb(235,255,255,255),28));c.setFocusable(true);c.setClickable(true);
+  ImageView im=new ImageView(this);im.setImageDrawable(a.icon);c.addView(im,new LinearLayout.LayoutParams(110,110));
+  TextView t=tv(a.name,15);t.setTextColor(Color.BLACK);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setGravity(Gravity.CENTER);c.addView(t,new LinearLayout.LayoutParams(190,-2));
+  c.setOnFocusChangeListener((v,has)->frame(v,has));
+  c.setOnClickListener(v->{if(moveIdx>=0){moveIdx=-1;Toast.makeText(this,"ثبت",0).show();home();}else launch(a.pkg);});
+  c.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle(a.name).setItems(new String[]{"نقل","حذف من الرئيسية"},(d,w)->{
+   if(w==0){moveIdx=idx;Toast.makeText(this,"حرك يمين ويسار واوكي يثبت",1).show();}
+   else{pinned.remove(a.pkg);save();home();}}).show();return true;});
+  return c;}
+ void launch(String pkg){Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);
+  if(i!=null)startActivity(i);else Toast.makeText(this,"ما يفتح",0).show();}
+ LinearLayout sideBtn(String icon,String label,Runnable r){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setFocusable(true);c.setClickable(true);
+  TextView ic=tv(icon,34);ic.setGravity(Gravity.CENTER);ic.setBackground(round(Color.rgb(220,38,38),90));c.addView(ic,new LinearLayout.LayoutParams(96,96));
+  TextView t=tv(label,16);t.setGravity(Gravity.CENTER);c.addView(t);
+  c.setOnFocusChangeListener((v,has)->frame(v,has));c.setOnClickListener(v->r.run());return c;}
+ void home(){FrameLayout root=new FrameLayout(this);
+  GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{Color.rgb(76,0,130),Color.rgb(190,0,140)});root.setBackground(bg);
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(36,24,36,24);
+  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+  TextView clock=tv(new java.text.SimpleDateFormat("hh:mm a").format(new Date()),30);clock.setTypeface(Typeface.DEFAULT_BOLD);
+  TextView set=tv("⚙",30);set.setFocusable(true);set.setClickable(true);set.setOnFocusChangeListener((v,h)->frame(v,h));
+  set.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)));
+  top.addView(clock);top.addView(set,new LinearLayout.LayoutParams(70,70));top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+  top.addView(tv("تلفزيون الفنار",30));page.addView(top);
+  LinearLayout body=new LinearLayout(this);body.setPadding(0,30,0,0);
+  LinearLayout main=new LinearLayout(this);main.setOrientation(LinearLayout.VERTICAL);
+  main.addView(tv("التطبيقات",22));
+  HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);appsRow=new LinearLayout(this);
+  int i=0;for(String pkg:pinned){App a=find(pkg);if(a==null)continue;LinearLayout c=card(a,i++);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(220,210);lp.setMargins(8,12,8,12);appsRow.addView(c,lp);}
+  hs.addView(appsRow);main.addView(hs);
+  if(showYT){TextView yh=tv("يوتيوب العراق  (ضغطة مطولة للحذف)",22);yh.setFocusable(true);
+   yh.setOnLongClickListener(v->{showYT=false;save();home();return true;});main.addView(yh);
+   HorizontalScrollView hs2=new HorizontalScrollView(this);hs2.setHorizontalScrollBarEnabled(false);ytRow=new LinearLayout(this);
+   String[] qs={"اخبار العراق اليوم","مسلسلات عراقية","اغاني عراقية","رياضة عراقية","برامج عراقية"};
+   for(String q:qs){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);
+    c.setBackground(round(Color.rgb(20,20,30),24));c.setFocusable(true);c.setClickable(true);
+    c.addView(tv("▶",40));TextView t=tv(q,17);t.setGravity(Gravity.CENTER);c.addView(t);
+    c.setOnFocusChangeListener((v,h)->frame(v,h));
+    c.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q))));}catch(Exception e){}});
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(300,190);lp.setMargins(8,12,8,12);ytRow.addView(c,lp);}
+   hs2.addView(ytRow);main.addView(hs2);}
+  body.addView(main,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout side=new LinearLayout(this);side.setOrientation(LinearLayout.VERTICAL);side.setGravity(Gravity.CENTER_HORIZONTAL);side.setPadding(24,0,0,0);
+  side.addView(sideBtn("▦","كل التطبيقات",()->allScreen()));
+  LinearLayout yb=sideBtn("▶","يوتيوب",()->{if(!showYT){showYT=true;save();home();}});
+  side.addView(yb);side.addView(sideBtn("⚙","الاعدادات",()->startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS))));
+  body.addView(side,new LinearLayout.LayoutParams(210,-2));
+  page.addView(body);root.addView(page);setContentView(root);
+  if(appsRow.getChildCount()>0)appsRow.getChildAt(0).requestFocus();}
+ void allScreen(){ScrollView sv=new ScrollView(this);sv.setBackgroundColor(Color.rgb(30,0,50));
+  GridLayout g=new GridLayout(this);g.setColumnCount(6);g.setPadding(30,30,30,30);
+  for(App a:allApps()){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setGravity(Gravity.CENTER);c.setPadding(10,10,10,10);
+   c.setBackground(round(Color.argb(235,255,255,255),24));c.setFocusable(true);c.setClickable(true);
+   ImageView im=new ImageView(this);im.setImageDrawable(a.icon);c.addView(im,new LinearLayout.LayoutParams(90,90));
+   TextView t=tv(a.name+(pinned.contains(a.pkg)?" ✓":""),14);t.setTextColor(Color.BLACK);t.setSingleLine(true);t.setGravity(Gravity.CENTER);c.addView(t,new LinearLayout.LayoutParams(180,-2));
+   c.setOnFocusChangeListener((v,h)->frame(v,h));
+   c.setOnClickListener(v->{if(pinned.contains(a.pkg))pinned.remove(a.pkg);else pinned.add(a.pkg);save();allScreen();});
+   c.setOnLongClickListener(v->{launch(a.pkg);return true;});
+   GridLayout.LayoutParams lp=new GridLayout.LayoutParams();lp.width=210;lp.height=190;lp.setMargins(8,8,8,8);g.addView(c,lp);}
+  sv.addView(g);setContentView(sv);if(g.getChildCount()>0)g.getChildAt(0).requestFocus();}
+ public boolean dispatchKeyEvent(KeyEvent e){if(moveIdx>=0&&e.getAction()==KeyEvent.ACTION_DOWN){
+   int dir=e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT?1:e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT?-1:0;
+   if(dir!=0){int n=moveIdx+dir;if(n>=0&&n<pinned.size()){Collections.swap(pinned,moveIdx,n);moveIdx=n;save();home();
+     final int f=n;appsRow.post(()->{if(f<appsRow.getChildCount())appsRow.getChildAt(f).requestFocus();});}return true;}}
+  return super.dispatchKeyEvent(e);}
+ public void onBackPressed(){home();}
+}
 
-                    EOF
-                - name: Build APK
-                  run: |
-                    gradle assembleDebug --stacktrace
-                    cp app/build/outputs/apk/debug/app-debug.apk AlfanarLauncher.apk
-                - name: Release APK
-                  env: {GH_TOKEN: "${{ github.token }}"}
-                  run: |
-                    gh release delete latest --yes --cleanup-tag || true
-                    gh release create latest AlfanarLauncher.apk --title "Alfanar Launcher" --notes "APK"
+          EOF
+      - name: Build APK
+        run: |
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk Alfanar-TV-Launcher.apk
+      - name: Release APK
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release create v13.0-47 Alfanar-TV-Launcher.apk --title "Alfanar Launcher" --notes "APK"
