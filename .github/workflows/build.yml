@@ -88,8 +88,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 4
-                versionName = "4.0"
+                versionCode = 5
+                versionName = "5.0"
             }
 
             buildTypes {
@@ -183,7 +183,6 @@ jobs:
         import android.graphics.drawable.Icon
         import android.media.MediaMetadata
         import android.media.session.MediaController
-        import android.media.session.PlaybackState
         import android.os.Build
         import android.service.notification.NotificationListenerService
         import android.service.notification.StatusBarNotification
@@ -494,7 +493,7 @@ jobs:
             val allApps = remember { loadInstalledApps(context) }
 
             var hiddenSet by remember {
-                mutableStateOf(prefs.getStringSet("hidden_apps", emptySet())?.toMutableSet() ?: mutableSetOf())
+                mutableStateOf<Set<String>>(prefs.getStringSet("hidden_apps", emptySet()) ?: emptySet())
             }
 
             var showPlayNextRow by remember { mutableStateOf(prefs.getBoolean("show_play_next", false)) }
@@ -577,13 +576,13 @@ jobs:
             }
 
             fun hideApp(app: AppInfo) {
-                hiddenSet = (hiddenSet + app.packageName).toMutableSet()
+                hiddenSet = hiddenSet + app.packageName
                 prefs.edit().putStringSet("hidden_apps", hiddenSet).apply()
                 Toast.makeText(context, "تم حذف ${app.label} من الرئيسية", Toast.LENGTH_SHORT).show()
             }
 
             fun restoreApp(pkg: String) {
-                hiddenSet = (hiddenSet - pkg).toMutableSet()
+                hiddenSet = hiddenSet - pkg
                 prefs.edit().putStringSet("hidden_apps", hiddenSet).apply()
                 Toast.makeText(context, "تمت الإضافة إلى الرئيسية", Toast.LENGTH_SHORT).show()
             }
@@ -1594,7 +1593,7 @@ jobs:
     - name: Prepare App Icons with Python
       run: |
         cat << 'PYEOF' > process_icons.py
-        import os, glob
+        import os
         from PIL import Image, ImageDraw
 
         candidate = None
@@ -1663,8 +1662,8 @@ jobs:
     - name: Create Release with Direct APK Download
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v4.0-${{ github.run_number }}
-        name: الفنار TV Launcher v4.0 (بناء ${{ github.run_number }})
+        tag_name: v5.0-${{ github.run_number }}
+        name: الفنار TV Launcher v5.0 (بناء ${{ github.run_number }})
         body: |
           تطبيق الفنار TV Launcher بواجهة Google TV عربية.
           - أيقونات دائرية مرتبة مثل واجهة الأندرويد TV.
