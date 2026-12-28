@@ -22,7 +22,7 @@ jobs:
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v4
       with:
-        gradle-version: '8.7'
+        gradle-version: '8.9'
 
     - name: Generate Alfanar TV Launcher Project
       run: |
@@ -51,7 +51,7 @@ jobs:
 
         cat << 'EOF' > build.gradle.kts
         plugins {
-            id("com.android.application") version "8.5.2" apply false
+            id("com.android.application") version "8.7.0" apply false
             id("org.jetbrains.kotlin.android") version "2.0.21" apply false
             id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
         }
@@ -60,6 +60,7 @@ jobs:
         cat << 'EOF' > gradle.properties
         org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
         android.useAndroidX=true
+        android.enableJetifier=true
         kotlin.code.style=official
         android.nonTransitiveRClass=true
         EOF
@@ -73,12 +74,12 @@ jobs:
 
         android {
             namespace = "com.alfanar.tvlauncher"
-            compileSdk = 34
+            compileSdk = 35
 
             defaultConfig {
                 applicationId = "com.alfanar.tvlauncher"
-                minSdk = 21
-                targetSdk = 34
+                minSdk = 23
+                targetSdk = 35
                 versionCode = 1
                 versionName = "1.0"
             }
@@ -101,13 +102,13 @@ jobs:
         }
 
         dependencies {
-            implementation("androidx.core:core-ktx:1.13.1")
+            implementation("androidx.core:core-ktx:1.15.0")
             implementation("androidx.activity:activity-compose:1.9.2")
             implementation("androidx.compose.ui:ui:1.6.8")
             implementation("androidx.compose.ui:ui-graphics:1.6.8")
             implementation("androidx.compose.foundation:foundation:1.6.8")
-            implementation("androidx.tv:tv-foundation:1.0.0")
-            implementation("androidx.tv:tv-material:1.0.0")
+            implementation("androidx.tv:tv-foundation:1.1.0")
+            implementation("androidx.tv:tv-material:1.1.0")
         }
         EOF
 
