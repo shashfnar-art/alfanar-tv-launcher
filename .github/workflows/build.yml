@@ -80,8 +80,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 1
-                versionName = "1.0"
+                versionCode = 2
+                versionName = "2.0"
             }
 
             buildTypes {
@@ -108,7 +108,7 @@ jobs:
             implementation("androidx.compose.ui:ui")
             implementation("androidx.compose.ui:ui-graphics")
             implementation("androidx.compose.foundation:foundation")
-            implementation("androidx.tv:tv-material:1.0.0")
+            implementation("androidx.compose.material3:material3")
         }
         EOF
 
@@ -158,8 +158,8 @@ jobs:
             android:height="108dp"
             android:viewportWidth="108"
             android:viewportHeight="108">
-            <path android:fillColor="#0B0F17" android:pathData="M0,0h108v108h-108z"/>
-            <path android:fillColor="#3B82F6" android:pathData="M22,30h64v42h-64z"/>
+            <path android:fillColor="#280B3D" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#EA4335" android:pathData="M22,30h64v42h-64z"/>
             <path android:fillColor="#FFFFFF" android:pathData="M48,44l16,7l-16,7z"/>
             <path android:fillColor="#94A3B8" android:pathData="M38,78h32v4h-32z"/>
         </vector>
@@ -171,8 +171,8 @@ jobs:
             android:height="180dp"
             android:viewportWidth="320"
             android:viewportHeight="180">
-            <path android:fillColor="#0F172A" android:pathData="M0,0h320v180h-320z"/>
-            <path android:fillColor="#3B82F6" android:pathData="M20,110h280v10h-280z"/>
+            <path android:fillColor="#280B3D" android:pathData="M0,0h320v180h-320z"/>
+            <path android:fillColor="#EA4335" android:pathData="M20,110h280v10h-280z"/>
         </vector>
         EOF
 
@@ -184,6 +184,7 @@ jobs:
         import android.content.Intent
         import android.os.Bundle
         import android.provider.Settings
+        import android.widget.Toast
         import androidx.activity.ComponentActivity
         import androidx.activity.compose.setContent
         import androidx.compose.animation.core.animateFloatAsState
@@ -194,11 +195,15 @@ jobs:
         import androidx.compose.foundation.layout.*
         import androidx.compose.foundation.lazy.LazyRow
         import androidx.compose.foundation.lazy.items
+        import androidx.compose.foundation.shape.CircleShape
         import androidx.compose.foundation.shape.RoundedCornerShape
+        import androidx.compose.material3.Text
         import androidx.compose.runtime.*
         import androidx.compose.ui.Alignment
         import androidx.compose.ui.Modifier
         import androidx.compose.ui.draw.clip
+        import androidx.compose.ui.focus.FocusRequester
+        import androidx.compose.ui.focus.focusRequester
         import androidx.compose.ui.focus.onFocusChanged
         import androidx.compose.ui.graphics.Brush
         import androidx.compose.ui.graphics.Color
@@ -207,12 +212,10 @@ jobs:
         import androidx.compose.ui.graphics.graphicsLayer
         import androidx.compose.ui.layout.ContentScale
         import androidx.compose.ui.text.font.FontWeight
+        import androidx.compose.ui.text.style.TextOverflow
         import androidx.compose.ui.unit.dp
         import androidx.compose.ui.unit.sp
         import androidx.core.graphics.drawable.toBitmap
-        import androidx.tv.material3.ExperimentalTvMaterial3Api
-        import androidx.tv.material3.MaterialTheme
-        import androidx.tv.material3.Text
         import java.text.SimpleDateFormat
         import java.util.Date
         import java.util.Locale
@@ -224,28 +227,52 @@ jobs:
             val icon: ImageBitmap?
         )
 
+        data class MediaCard(
+            val title: String,
+            val tag: String,
+            val subtitle: String,
+            val colors: List<Color>,
+            val targetPackages: List<String>
+        )
+
         class MainActivity : ComponentActivity() {
-            @OptIn(ExperimentalTvMaterial3Api::class)
             override fun onCreate(savedInstanceState: Bundle?) {
                 super.onCreate(savedInstanceState)
                 setContent {
-                    MaterialTheme {
-                        GoogleTvHomeScreen(
-                            context = this,
-                            onOpenSettings = {
-                                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                        )
-                    }
+                    GoogleTvHomeScreen(
+                        context = this,
+                        onOpenSettings = {
+                            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    )
                 }
             }
         }
 
-        @OptIn(ExperimentalTvMaterial3Api::class)
         @Composable
         fun GoogleTvHomeScreen(context: Context, onOpenSettings: () -> Unit) {
             val apps = remember { loadInstalledApps(context) }
             var clock by remember { mutableStateOf(currentTime()) }
+            var selectedTab by remember { mutableStateOf(0) }
+            val firstAppFocus = remember { FocusRequester() }
+
+            val playNextCards = remember {
+                listOf(
+                    MediaCard("6 UNDERGROUND", "NETFLIX", "Action & Adventure", listOf(Color(0xFF3A1C1C), Color(0xFFB45309), Color(0xFF111827)), listOf("com.netflix.ninja", "com.netflix.mediaclient")),
+                    MediaCard("STAR TREK DISCOVERY", "CBS ALL ACCESS", "Sci-Fi Series", listOf(Color(0xFF1E1B4B), Color(0xFF7C3AED), Color(0xFF0F172A)), listOf("com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom")),
+                    MediaCard("WATCHMEN", "HBO NOW", "Drama Mystery", listOf(Color(0xFF0F172A), Color(0xFFEAB308), Color(0xFF1E293B)), listOf("com.hbo.hbonow", "com.wbd.stream")),
+                    MediaCard("THE FAIRY", "CINEMA", "Fantasy", listOf(Color(0xFF0369A1), Color(0xFF38BDF8), Color(0xFF1E3A8A)), listOf("com.google.android.youtube.tv"))
+                )
+            }
+
+            val trendingCards = remember {
+                listOf(
+                    MediaCard("THE IRISHMAN", "NETFLIX", "Crime Drama", listOf(Color(0xFF1E293B), Color(0xFF475569), Color(0xFF0F172A)), listOf("com.netflix.ninja", "com.netflix.mediaclient")),
+                    MediaCard("STRANGER THINGS", "NETFLIX", "Sci-Fi Horror", listOf(Color(0xFF450A0A), Color(0xFFDC2626), Color(0xFF1E1B4B)), listOf("com.netflix.ninja", "com.netflix.mediaclient")),
+                    MediaCard("EXTRACTION", "NETFLIX", "Action Thriller", listOf(Color(0xFF1C1917), Color(0xFFD97706), Color(0xFF0F172A)), listOf("com.netflix.ninja", "com.netflix.mediaclient")),
+                    MediaCard("GREEN EGGS & HAM", "NETFLIX", "Animation Family", listOf(Color(0xFF7C2D12), Color(0xFFF59E0B), Color(0xFF1E3A8A)), listOf("com.netflix.ninja", "com.netflix.mediaclient"))
+                )
+            }
 
             LaunchedEffect(Unit) {
                 while (true) {
@@ -254,205 +281,359 @@ jobs:
                 }
             }
 
+            LaunchedEffect(apps.size) {
+                if (apps.isNotEmpty()) {
+                    try {
+                        firstAppFocus.requestFocus()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF0B0F17), Color(0xFF141C2B), Color(0xFF090D14))
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF2B0B42),
+                                Color(0xFF6B165F),
+                                Color(0xFF3C0B4E),
+                                Color(0xFF1F0730)
+                            )
                         )
                     )
-                    .padding(horizontal = 36.dp, vertical = 24.dp)
+                    .padding(horizontal = 32.dp, vertical = 20.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
+                    // Top Bar: Google dots + Search + Gear + Clock
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            GoogleDotsLogo()
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
-                                text = "Alfanar TV",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                text = "الرئيسية",
-                                color = Color(0xFF60A5FA),
+                                text = "Search movies, TV, and more",
+                                color = Color(0xFFE9D5FF),
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Normal
                             )
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .clickable { onOpenSettings() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "⚙",
+                                    color = Color(0xFFF3E8FF),
+                                    fontSize = 22.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = clock,
-                                color = Color(0xFFCBD5E1),
-                                fontSize = 16.sp
-                            )
-                            Spacer(modifier = Modifier.width(20.dp))
-                            TopPillButton(text = "الإعدادات", onClick = onOpenSettings)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF1D4ED8), Color(0xFF0F172A))
-                                )
-                            )
-                            .border(1.dp, Color(0xFF334155), RoundedCornerShape(20.dp))
-                            .padding(24.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.align(Alignment.CenterStart)
-                        ) {
-                            Text(
-                                text = "Alfanar TV Launcher",
-                                color = Color.White,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "واجهة ذكية بأسلوب Google TV • تحكم كامل بالريموت",
-                                color = Color(0xFFDBEAFE),
-                                fontSize = 15.sp
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "عدد التطبيقات المثبتة: ${apps.size}",
-                                color = Color(0xFF93C5FD),
-                                fontSize = 13.sp
+                                color = Color(0xFFF3E8FF),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(22.dp))
 
-                    Text(
-                        text = "تطبيقاتك",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        items(apps) { app ->
-                            TvAppCard(app = app) {
-                                launchApp(context, app)
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
+                    // Main Body: Left Navigation Rail + Right Content Rows
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xCC111827))
-                            .border(1.dp, Color(0xFF273244), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxSize()
                     ) {
-                        Text(text = "Dock", color = Color(0xFF94A3B8), fontSize = 12.sp)
-                        apps.take(6).forEach { app ->
-                            Text(
-                                text = app.label,
-                                color = Color(0xFFE2E8F0),
-                                fontSize = 13.sp
+                        // Left Sidebar (Apps / Play Next / Media)
+                        Column(
+                            modifier = Modifier
+                                .width(96.dp)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(22.dp)
+                        ) {
+                            SidebarTab(
+                                label = "Apps",
+                                circleColor = Color(0xFFEA4335),
+                                selected = selectedTab == 0,
+                                iconSymbol = "▦",
+                                onClick = { selectedTab = 0 }
                             )
+                            SidebarTab(
+                                label = "Play Next",
+                                circleColor = Color(0xFF1E88E5),
+                                selected = selectedTab == 1,
+                                iconSymbol = "▶",
+                                onClick = { selectedTab = 1 }
+                            )
+                            SidebarTab(
+                                label = "Netflix",
+                                circleColor = Color.White,
+                                textColor = Color(0xFFE50914),
+                                selected = selectedTab == 2,
+                                iconSymbol = "N",
+                                onClick = { selectedTab = 2 }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(20.dp))
+
+                        // Right Area: 3 Rows
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            // Row 1: Wide App Tiles (like Netflix, YouTube, Vudu, NBA...)
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(84.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(apps) { app ->
+                                    val isFirst = apps.indexOf(app) == 0
+                                    AppTileCard(
+                                        app = app,
+                                        modifier = if (isFirst) Modifier.focusRequester(firstAppFocus) else Modifier,
+                                        onClick = { launchApp(context, app) }
+                                    )
+                                }
+                            }
+
+                            // Row 2: Play Next / Landscape Media Cards
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(132.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(playNextCards) { card ->
+                                    MediaLandscapeCard(card = card) {
+                                        launchPreferredApp(context, card.targetPackages)
+                                    }
+                                }
+                            }
+
+                            // Row 3: Continue Watching / Trending
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(132.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(trendingCards) { card ->
+                                    MediaLandscapeCard(card = card) {
+                                        launchPreferredApp(context, card.targetPackages)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        @OptIn(ExperimentalTvMaterial3Api::class)
         @Composable
-        fun TopPillButton(text: String, onClick: () -> Unit) {
-            var focused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (focused) Color(0xFF3B82F6) else Color(0xFF1E293B))
-                    .border(1.dp, if (focused) Color.White else Color(0xFF334155), RoundedCornerShape(50))
-                    .onFocusChanged { focused = it.isFocused }
-                    .clickable { onClick() }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+        fun GoogleDotsLogo() {
+            Column(
+                modifier = Modifier.width(24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(text = text, color = Color.White, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4285F4)))
+                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFEA4335)))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFFBBC05)))
+                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF34A853)))
+                }
             }
         }
 
-        @OptIn(ExperimentalTvMaterial3Api::class)
         @Composable
-        fun TvAppCard(app: AppInfo, onClick: () -> Unit) {
+        fun SidebarTab(
+            label: String,
+            circleColor: Color,
+            textColor: Color = Color.White,
+            selected: Boolean,
+            iconSymbol: String,
+            onClick: () -> Unit
+        ) {
             var focused by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "scale")
+            val scale by animateFloatAsState(if (focused || selected) 1.08f else 1f, label = "tabScale")
 
             Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(120.dp)
-                    .padding(8.dp)
+                    .width(84.dp)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
                     }
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable { onClick() },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .clickable { onClick() }
+                    .padding(vertical = 4.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF1E293B))
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(circleColor)
                         .border(
-                            width = if (focused) 2.5.dp else 1.dp,
-                            color = if (focused) Color.White else Color(0xFF334155),
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .padding(12.dp),
+                            width = if (focused || selected) 2.5.dp else 0.dp,
+                            color = if (focused || selected) Color.White else Color.Transparent,
+                            shape = CircleShape
+                        ),
                     contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = iconSymbol,
+                        color = textColor,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = label,
+                    color = if (focused || selected) Color.White else Color(0xFFE9D5FF),
+                    fontSize = 13.sp,
+                    fontWeight = if (focused || selected) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1
+                )
+            }
+        }
+
+        @Composable
+        fun AppTileCard(
+            app: AppInfo,
+            modifier: Modifier = Modifier,
+            onClick: () -> Unit
+        ) {
+            var focused by remember { mutableStateOf(false) }
+            val scale by animateFloatAsState(if (focused) 1.10f else 1f, label = "appTileScale")
+
+            Box(
+                modifier = modifier
+                    .width(126.dp)
+                    .height(68.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .onFocusChanged { focused = it.isFocused }
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .border(
+                        width = if (focused) 3.dp else 0.dp,
+                        color = if (focused) Color(0xFF60A5FA) else Color.Transparent,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onClick() }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     if (app.icon != null) {
                         Image(
                             bitmap = app.icon,
                             contentDescription = app.label,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = app.label,
+                        color = Color(0xFF111827),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        @Composable
+        fun MediaLandscapeCard(
+            card: MediaCard,
+            onClick: () -> Unit
+        ) {
+            var focused by remember { mutableStateOf(false) }
+            val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "mediaScale")
+
+            Box(
+                modifier = Modifier
+                    .width(210.dp)
+                    .height(116.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .onFocusChanged { focused = it.isFocused }
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Brush.linearGradient(card.colors))
+                    .border(
+                        width = if (focused) 3.dp else 1.dp,
+                        color = if (focused) Color.White else Color(0x33FFFFFF),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .clickable { onClick() }
+                    .padding(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = card.tag,
+                        color = Color(0xFFFDE047),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Column {
+                        Text(
+                            text = card.title,
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = card.subtitle,
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 11.sp,
+                            maxLines = 1
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = app.label,
-                    color = if (focused) Color.White else Color(0xFFCBD5E1),
-                    fontSize = 13.sp,
-                    maxLines = 1
-                )
             }
         }
 
         fun currentTime(): String =
-            SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
         fun loadInstalledApps(context: Context): List<AppInfo> {
             val pm = context.packageManager
@@ -495,6 +676,18 @@ jobs:
                 }
                 context.startActivity(intent)
             }
+        }
+
+        fun launchPreferredApp(context: Context, packages: List<String>) {
+            for (pkg in packages) {
+                val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launchIntent)
+                    return
+                }
+            }
+            Toast.makeText(context, "التطبيق غير مثبت على الجهاز", Toast.LENGTH_SHORT).show()
         }
         EOF
 
