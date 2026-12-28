@@ -88,8 +88,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 7
-                versionName = "7.0"
+                versionCode = 10
+                versionName = "10.0"
             }
 
             buildTypes {
@@ -129,7 +129,6 @@ jobs:
                 tools:ignore="QueryAllPackagesPermission" />
             <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
             <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-            <uses-permission android:name="android.permission.INTERNET" />
             <uses-feature android:name="android.software.leanback" android:required="false" />
             <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -153,16 +152,6 @@ jobs:
                         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                     </intent-filter>
                 </activity>
-
-                <service
-                    android:name=".AlfanarNotificationService"
-                    android:label="@string/app_name"
-                    android:exported="true"
-                    android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-                    <intent-filter>
-                        <action android:name="android.service.notification.NotificationListenerService" />
-                    </intent-filter>
-                </service>
             </application>
         </manifest>
         EOF
@@ -173,183 +162,14 @@ jobs:
         </resources>
         EOF
 
-        cat << 'EOF' > app/src/main/java/com/alfanar/tvlauncher/AlfanarNotificationService.kt
-        package com.alfanar.tvlauncher
-
-        import android.app.Notification
-        import android.content.Context
-        import android.content.Intent
-        import android.graphics.Bitmap
-        import android.graphics.drawable.Icon
-        import android.media.MediaMetadata
-        import android.media.session.MediaController
-        import android.os.Build
-        import android.service.notification.NotificationListenerService
-        import android.service.notification.StatusBarNotification
-        import org.json.JSONArray
-        import org.json.JSONObject
-        import java.io.File
-        import java.io.FileOutputStream
-
-        class AlfanarNotificationService : NotificationListenerService() {
-
-            companion object {
-                const val PREFS_WATCH = "alfanar_watch_prefs"
-                const val KEY_WATCH_JSON = "watch_items_json"
-                const val ACTION_REFRESH_WATCH = "com.alfanar.tvlauncher.REFRESH_WATCH"
-                const val MAX_ITEMS = 12
-
-                fun isWatchedPackage(pkg: String?): Boolean {
-                    if (pkg == null) return false
-                    val p = pkg.lowercase()
-                    return p.contains("youtube") ||
-                        p.contains("smarttube") ||
-                        p.contains("netflix") ||
-                        p.contains("primevideo") ||
-                        p.contains("shahid") ||
-                        p.contains("osn") ||
-                        p.contains("starzplay") ||
-                        p.contains("viu")
-                }
-            }
-
-            override fun onNotificationPosted(sbn: StatusBarNotification?) {
-                if (sbn == null) return
-                val pkg = sbn.packageName ?: return
-                if (!isWatchedPackage(pkg)) return
-
-                val extras = sbn.notification?.extras ?: return
-                val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-                    ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                    ?: return
-                if (title.isBlank()) return
-
-                val subtitle = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                    ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-                    ?: if (pkg.contains("youtube")) "YouTube" else "متابعة المشاهدة"
-
-                var progress = extras.getInt(Notification.EXTRA_PROGRESS, 0)
-                var maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-
-                val mediaToken = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    extras.getParcelable<android.media.session.MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
-                } else null
-
-                var bitmap: Bitmap? = extractIconBitmap(extras)
-
-                if (mediaToken != null) {
-                    try {
-                        val controller = MediaController(this, mediaToken)
-                        val meta = controller.metadata
-                        val pos = controller.playbackState?.position ?: 0L
-                        val dur = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-                        if (dur > 0) {
-                            progress = ((pos.toFloat() / dur.toFloat()) * 100).toInt().coerceIn(0, 100)
-                            maxProgress = 100
-                        }
-                        val art = meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                        if (art != null) bitmap = art
-                    } catch (_: Exception) {
-                    }
-                }
-
-                saveWatchItem(pkg, title, subtitle, progress, maxProgress, bitmap)
-            }
-
-            private fun extractIconBitmap(extras: android.os.Bundle): Bitmap? {
-                try {
-                    val large = extras.get(Notification.EXTRA_LARGE_ICON)
-                    if (large is Bitmap) return large
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && large is Icon) {
-                        val drawable = large.loadDrawable(this)
-                        if (drawable != null) {
-                            val bmp = Bitmap.createBitmap(
-                                drawable.intrinsicWidth.coerceAtLeast(128),
-                                drawable.intrinsicHeight.coerceAtLeast(128),
-                                Bitmap.Config.ARGB_8888
-                            )
-                            val canvas = android.graphics.Canvas(bmp)
-                            drawable.setBounds(0, 0, canvas.width, canvas.height)
-                            drawable.draw(canvas)
-                            return bmp
-                        }
-                    }
-                    val picture = extras.get(Notification.EXTRA_PICTURE)
-                    if (picture is Bitmap) return picture
-                } catch (_: Exception) {
-                }
-                return null
-            }
-
-            private fun saveWatchItem(
-                pkg: String,
-                title: String,
-                subtitle: String,
-                progress: Int,
-                maxProgress: Int,
-                bitmap: Bitmap?
-            ) {
-                try {
-                    val prefs = getSharedPreferences(PREFS_WATCH, Context.MODE_PRIVATE)
-                    val existing = try {
-                        JSONArray(prefs.getString(KEY_WATCH_JSON, "[]") ?: "[]")
-                    } catch (_: Exception) {
-                        JSONArray()
-                    }
-
-                    val thumbName = "watch_${pkg.hashCode()}_${title.hashCode()}.png"
-                    if (bitmap != null) {
-                        val file = File(filesDir, thumbName)
-                        FileOutputStream(file).use { out ->
-                            bitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
-                    }
-
-                    val newList = mutableListOf<JSONObject>()
-                    val item = JSONObject().apply {
-                        put("packageName", pkg)
-                        put("title", title)
-                        put("subtitle", subtitle)
-                        put("progress", progress)
-                        put("maxProgress", if (maxProgress <= 0) 100 else maxProgress)
-                        put("thumb", thumbName)
-                        put("timestamp", System.currentTimeMillis())
-                    }
-
-                    newList.add(item)
-                    for (i in 0 until existing.length()) {
-                        val obj = existing.optJSONObject(i) ?: continue
-                        if (obj.optString("title") == title && obj.optString("packageName") == pkg) continue
-                        newList.add(obj)
-                        if (newList.size >= MAX_ITEMS) break
-                    }
-
-                    val arr = JSONArray()
-                    newList.forEach { arr.put(it) }
-                    prefs.edit().putString(KEY_WATCH_JSON, arr.toString()).apply()
-
-                    val refreshIntent = Intent(ACTION_REFRESH_WATCH).setPackage(packageName)
-                    sendBroadcast(refreshIntent)
-                } catch (_: Exception) {
-                }
-            }
-        }
-        EOF
-
         cat << 'EOF' > app/src/main/java/com/alfanar/tvlauncher/MainActivity.kt
         package com.alfanar.tvlauncher
 
-        import android.content.BroadcastReceiver
         import android.content.ComponentName
         import android.content.Context
         import android.content.Intent
-        import android.content.IntentFilter
-        import android.graphics.Bitmap
-        import android.graphics.BitmapFactory
         import android.net.ConnectivityManager
         import android.net.NetworkCapabilities
-        import android.os.Build
         import android.os.Bundle
         import android.provider.Settings
         import android.widget.Toast
@@ -357,20 +177,24 @@ jobs:
         import androidx.activity.compose.setContent
         import androidx.compose.animation.core.animateFloatAsState
         import androidx.compose.foundation.Canvas
-        import androidx.compose.foundation.ExperimentalFoundationApi
         import androidx.compose.foundation.Image
         import androidx.compose.foundation.background
         import androidx.compose.foundation.border
         import androidx.compose.foundation.clickable
         import androidx.compose.foundation.combinedClickable
+        import androidx.compose.foundation.focusable
         import androidx.compose.foundation.layout.*
         import androidx.compose.foundation.lazy.LazyRow
+        import androidx.compose.foundation.lazy.grid.GridCells
+        import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+        import androidx.compose.foundation.lazy.grid.items as gridItems
         import androidx.compose.foundation.lazy.items
         import androidx.compose.foundation.shape.CircleShape
         import androidx.compose.foundation.shape.RoundedCornerShape
         import androidx.compose.material3.Text
         import androidx.compose.runtime.*
         import androidx.compose.ui.Alignment
+        import androidx.compose.ui.ExperimentalComposeUiApi
         import androidx.compose.ui.Modifier
         import androidx.compose.ui.draw.clip
         import androidx.compose.ui.focus.FocusRequester
@@ -388,6 +212,7 @@ jobs:
         import androidx.compose.ui.input.key.Key
         import androidx.compose.ui.input.key.KeyEventType
         import androidx.compose.ui.input.key.key
+        import androidx.compose.ui.input.key.nativeKeyEvent
         import androidx.compose.ui.input.key.onPreviewKeyEvent
         import androidx.compose.ui.input.key.type
         import androidx.compose.ui.layout.ContentScale
@@ -400,10 +225,11 @@ jobs:
         import androidx.compose.ui.unit.dp
         import androidx.compose.ui.unit.sp
         import androidx.compose.ui.window.Dialog
+        import androidx.compose.ui.window.DialogProperties
         import androidx.core.graphics.drawable.toBitmap
+        import kotlinx.coroutines.Job
         import kotlinx.coroutines.delay
-        import org.json.JSONArray
-        import java.io.File
+        import kotlinx.coroutines.launch
         import java.util.Calendar
         import java.util.Locale
 
@@ -412,15 +238,6 @@ jobs:
             val packageName: String,
             val activityName: String,
             val icon: ImageBitmap?
-        )
-
-        data class WatchItem(
-            val packageName: String,
-            val title: String,
-            val subtitle: String,
-            val progress: Int,
-            val maxProgress: Int,
-            val thumbBitmap: ImageBitmap?
         )
 
         class MainActivity : ComponentActivity() {
@@ -443,13 +260,13 @@ jobs:
         fun AlfanarTvApp(context: Context, onOpenSettings: () -> Unit) {
             var showSplash by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
-                delay(1200)
+                delay(900)
                 showSplash = false
             }
             if (showSplash) {
                 SplashScreen()
             } else {
-                GoogleTvHomeScreen(context = context, onOpenSettings = onOpenSettings)
+                HomeScreen(context = context, onOpenSettings = onOpenSettings)
             }
         }
 
@@ -470,15 +287,15 @@ jobs:
                         painter = painterResource(id = R.drawable.splash_logo),
                         contentDescription = "الفنار TV",
                         modifier = Modifier
-                            .size(180.dp)
-                            .clip(RoundedCornerShape(26.dp)),
+                            .size(170.dp)
+                            .clip(RoundedCornerShape(24.dp)),
                         contentScale = ContentScale.Fit
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "الفنار TV",
                         color = Color(0xFFFDE68A),
-                        fontSize = 28.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -486,20 +303,13 @@ jobs:
         }
 
         @Composable
-        fun GoogleTvHomeScreen(context: Context, onOpenSettings: () -> Unit) {
+        fun HomeScreen(context: Context, onOpenSettings: () -> Unit) {
             val prefs = remember { context.getSharedPreferences("alfanar_launcher_prefs", Context.MODE_PRIVATE) }
-            val watchPrefs = remember { context.getSharedPreferences(AlfanarNotificationService.PREFS_WATCH, Context.MODE_PRIVATE) }
-
             val allApps = remember { loadInstalledApps(context) }
 
             var hiddenSet by remember {
                 mutableStateOf<Set<String>>(prefs.getStringSet("hidden_apps", emptySet()) ?: emptySet())
             }
-
-            var showPlayNextRow by remember { mutableStateOf(prefs.getBoolean("show_play_next", false)) }
-            var showNetflixTab by remember { mutableStateOf(prefs.getBoolean("show_netflix", false)) }
-            var showYouTubeRow by remember { mutableStateOf(prefs.getBoolean("show_youtube_row", true)) }
-            var showWatchRow by remember { mutableStateOf(prefs.getBoolean("show_watch_row", true)) }
 
             val initialOrder = remember(allApps) {
                 val saved = prefs.getString("app_order", "") ?: ""
@@ -523,46 +333,23 @@ jobs:
 
             var clock by remember { mutableStateOf(currentTime12()) }
             var isWifiConnected by remember { mutableStateOf(isWifiOn(context)) }
+            var editMode by remember { mutableStateOf(false) }
             var menuApp by remember { mutableStateOf<AppInfo?>(null) }
             var showManageDialog by remember { mutableStateOf(false) }
-            var watchItems by remember { mutableStateOf(loadWatchItems(context, watchPrefs)) }
+            var showAllAppsOverlay by remember { mutableStateOf(false) }
 
             val firstAppFocus = remember { FocusRequester() }
-
-            val refreshReceiver = remember {
-                object : BroadcastReceiver() {
-                    override fun onReceive(c: Context?, intent: Intent?) {
-                        watchItems = loadWatchItems(context, watchPrefs)
-                    }
-                }
-            }
-
-            DisposableEffect(Unit) {
-                val filter = IntentFilter(AlfanarNotificationService.ACTION_REFRESH_WATCH)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-                } else {
-                    context.registerReceiver(refreshReceiver, filter)
-                }
-                onDispose {
-                    try {
-                        context.unregisterReceiver(refreshReceiver)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
 
             LaunchedEffect(Unit) {
                 while (true) {
                     clock = currentTime12()
                     isWifiConnected = isWifiOn(context)
-                    watchItems = loadWatchItems(context, watchPrefs)
                     delay(10000)
                 }
             }
 
-            LaunchedEffect(visibleApps.size, menuApp, showManageDialog) {
-                if (visibleApps.isNotEmpty() && menuApp == null && !showManageDialog) {
+            LaunchedEffect(visibleApps.size, menuApp, showManageDialog, showAllAppsOverlay) {
+                if (!showAllAppsOverlay && menuApp == null && !showManageDialog && visibleApps.isNotEmpty()) {
                     try {
                         firstAppFocus.requestFocus()
                     } catch (_: Exception) {
@@ -587,15 +374,16 @@ jobs:
                 Toast.makeText(context, "تمت الإضافة إلى الرئيسية", Toast.LENGTH_SHORT).show()
             }
 
-            fun moveApp(app: AppInfo, toRight: Boolean) {
+            fun moveApp(app: AppInfo, step: Int) {
                 val list = orderedApps.toMutableList()
                 val idx = list.indexOfFirst { it.packageName == app.packageName }
                 if (idx == -1) return
-                val newIdx = if (toRight) idx + 1 else idx - 1
+                val newIdx = idx + step
                 if (newIdx in list.indices) {
                     val item = list.removeAt(idx)
                     list.add(newIdx, item)
                     saveOrder(list)
+                    Toast.makeText(context, "تم النقل", Toast.LENGTH_SHORT).show()
                 }
             }
 
@@ -612,26 +400,37 @@ jobs:
                             )
                         )
                     )
-                    .padding(horizontal = 34.dp, vertical = 18.dp)
+                    .padding(horizontal = 30.dp, vertical = 18.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
+                    // TOP BAR
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(46.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "الفنار TV",
-                            color = Color(0xFFFDE68A),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "الفنار TV",
+                                color = Color(0xFFFDE68A),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            TopBarActionButton(
+                                text = if (editMode) "إنهاء الترتيب" else "ترتيب وحذف",
+                                activeHighlight = editMode,
+                                onClick = { editMode = !editMode }
+                            )
+                        }
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             WifiIcon(isConnected = isWifiConnected)
                             Text(
@@ -652,178 +451,156 @@ jobs:
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    Column(
+                    // MAIN BODY: Left Red 3x3 Apps Button + Right Apps Row ONLY
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                            .weight(1f)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier
+                                .width(102.dp)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Top
+                        ) {
+                            AllAppsSidebarButton {
+                                showAllAppsOverlay = true
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(18.dp))
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Text(
-                                text = "تطبيقاتك",
-                                color = Color(0xFFE9D5FF),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (showNetflixTab) {
-                                Text(
-                                    text = "الكل • المفضلة • Netflix",
-                                    color = Color(0xFFC084FC),
-                                    fontSize = 13.sp
-                                )
-                            }
-                        }
-
-                        if (visibleApps.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(110.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(
-                                    text = "لا توجد أيقونات حالياً — اضغط «إدارة الرئيسية» لإضافة التطبيقات",
-                                    color = Color(0xFFFDE68A),
-                                    fontSize = 15.sp
-                                )
-                            }
-                        } else {
-                            LazyRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(136.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                contentPadding = PaddingValues(horizontal = 6.dp)
-                            ) {
-                                items(visibleApps, key = { it.packageName }) { app ->
-                                    val isFirst = visibleApps.firstOrNull()?.packageName == app.packageName
-                                    CircularAppCard(
-                                        app = app,
-                                        modifier = if (isFirst) Modifier.focusRequester(firstAppFocus) else Modifier,
-                                        onClick = { launchApp(context, app) },
-                                        onLongPress = { menuApp = app }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (showWatchRow) {
-                            Text(
-                                text = "متابعة المشاهدة",
-                                color = Color(0xFFE9D5FF),
-                                fontSize = 17.sp,
+                                text = if (editMode) "وضع الترتيب والحذف مفعل — استخدم الأزرار تحت كل أيقونة" else "تطبيقاتك (اضغط OK للفتح • اضغط مطولاً OK للنقل والحذف)",
+                                color = Color(0xFFFDE68A),
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
 
-                            if (watchItems.isEmpty()) {
-                                LazyRow(
+                            if (visibleApps.isEmpty()) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(134.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    contentPadding = PaddingValues(horizontal = 6.dp)
+                                        .height(160.dp),
+                                    contentAlignment = Alignment.CenterStart
                                 ) {
-                                    item {
-                                        WatchPlaceholderCard {
-                                            openNotificationAccessSettings(context)
-                                        }
-                                    }
-                                    item {
-                                        WatchActionCard(
-                                            title = "فتح YouTube",
-                                            subtitle = "شغّل أي فيديو وسيظهر تلقائياً هنا",
-                                            colors = listOf(Color(0xFF1E3A8A), Color(0xFFDC2626))
-                                        ) {
-                                            launchPreferredApp(
-                                                context,
-                                                listOf(
-                                                    "com.google.android.youtube.tv",
-                                                    "com.google.android.youtube",
-                                                    "com.liskovsoft.smarttubetv.beta",
-                                                    "com.teamsmart.videomanager.tv"
-                                                )
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = "لا توجد أيقونات حالياً — اضغط «إدارة الرئيسية» لإضافة التطبيقات",
+                                        color = Color(0xFFFDE68A),
+                                        fontSize = 15.sp
+                                    )
                                 }
                             } else {
                                 LazyRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(136.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .height(if (editMode) 190.dp else 145.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.Top,
                                     contentPadding = PaddingValues(horizontal = 6.dp)
                                 ) {
-                                    items(watchItems) { item ->
-                                        ContinueWatchingCard(item = item) {
-                                            launchPackage(context, item.packageName)
+                                    items(visibleApps, key = { it.packageName }) { app ->
+                                        val isFirst = visibleApps.firstOrNull()?.packageName == app.packageName
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            RemoteAppCard(
+                                                app = app,
+                                                modifier = if (isFirst) Modifier.focusRequester(firstAppFocus) else Modifier,
+                                                onClick = { launchApp(context, app) },
+                                                onLongPress = { menuApp = app }
+                                            )
+                                            if (editMode) {
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    SmallActionBtn("▶", Color(0xFF2563EB)) { moveApp(app, 1) }
+                                                    SmallActionBtn("✕", Color(0xFFDC2626)) { hideApp(app) }
+                                                    SmallActionBtn("◀", Color(0xFF2563EB)) { moveApp(app, -1) }
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+                }
 
-                        if (showYouTubeRow) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "YouTube",
-                                    color = Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold
+                // ALL APPS FULL OVERLAY
+                if (showAllAppsOverlay) {
+                    Dialog(
+                        onDismissRequest = { showAllAppsOverlay = false },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0xFF2A073D),
+                                            Color(0xFF5B1260),
+                                            Color(0xFF260638)
+                                        )
+                                    )
                                 )
-                                Box(
+                                .padding(horizontal = 34.dp, vertical = 20.dp)
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFDC2626))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(text = "▶", color = Color.White, fontSize = 10.sp)
+                                    Text(
+                                        text = "جميع التطبيقات (${orderedApps.size})",
+                                        color = Color(0xFFFDE68A),
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    TopBarActionButton(
+                                        text = "إغلاق",
+                                        onClick = { showAllAppsOverlay = false }
+                                    )
                                 }
-                            }
 
-                            val ytCards = remember {
-                                listOf(
-                                    Triple("الرقية الشرعية للأطفال", "محتوى آمن للأطفال", listOf(Color(0xFF0C4A6E), Color(0xFF0284C7))),
-                                    Triple("راحة نفسية ونوم عميق", "استرخاء وتأمل", listOf(Color(0xFF1E3A8A), Color(0xFF2563EB))),
-                                    Triple("الرقية الشرعية الشاملة", "تلاوة وسكينة", listOf(Color(0xFF312E81), Color(0xFF4F46E5))),
-                                    Triple("أفضل مقاطع الأفلام", "مقاطع مختارة", listOf(Color(0xFF7F1D1D), Color(0xFFDC2626)))
-                                )
-                            }
+                                Spacer(modifier = Modifier.height(12.dp))
 
-                            LazyRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(126.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                contentPadding = PaddingValues(horizontal = 6.dp)
-                            ) {
-                                items(ytCards) { (title, sub, cols) ->
-                                    WatchActionCard(
-                                        title = title,
-                                        subtitle = sub,
-                                        colors = cols
-                                    ) {
-                                        launchPreferredApp(
-                                            context,
-                                            listOf(
-                                                "com.google.android.youtube.tv",
-                                                "com.google.android.youtube",
-                                                "com.liskovsoft.smarttubetv.beta",
-                                                "com.teamsmart.videomanager.tv"
-                                            )
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 112.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    contentPadding = PaddingValues(8.dp)
+                                ) {
+                                    gridItems(orderedApps, key = { it.packageName }) { app ->
+                                        RemoteAppCard(
+                                            app = app,
+                                            onClick = {
+                                                launchApp(context, app)
+                                                showAllAppsOverlay = false
+                                            },
+                                            onLongPress = {
+                                                if (app.packageName in hiddenSet) {
+                                                    restoreApp(app.packageName)
+                                                } else {
+                                                    hideApp(app.packageName)
+                                                    showAllAppsOverlay = false
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -832,39 +609,40 @@ jobs:
                     }
                 }
 
+                // LONG-PRESS MENU (Move / Delete)
                 menuApp?.let { app ->
                     Dialog(onDismissRequest = { menuApp = null }) {
                         Column(
                             modifier = Modifier
-                                .width(420.dp)
+                                .width(400.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color(0xFF1D0B2E))
                                 .border(1.5.dp, Color(0xFF9333EA), RoundedCornerShape(18.dp))
-                                .padding(22.dp),
+                                .padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = app.label,
                                 color = Color.White,
-                                fontSize = 20.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
                             DialogButton(text = "نقل لليمين") {
-                                moveApp(app, toRight = true)
+                                moveApp(app, 1)
                                 menuApp = null
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             DialogButton(text = "نقل لليسار") {
-                                moveApp(app, toRight = false)
+                                moveApp(app, -1)
                                 menuApp = null
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             DialogButton(text = "حذف من الرئيسية", accent = Color(0xFFDC2626)) {
                                 hideApp(app)
                                 menuApp = null
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             DialogButton(text = "إلغاء", accent = Color(0xFF334155)) {
                                 menuApp = null
                             }
@@ -872,99 +650,49 @@ jobs:
                     }
                 }
 
+                // MANAGE DIALOG
                 if (showManageDialog) {
                     Dialog(onDismissRequest = { showManageDialog = false }) {
                         Column(
                             modifier = Modifier
                                 .width(680.dp)
-                                .heightIn(max = 480.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Color(0xFF1B0729))
                                 .border(1.5.dp, Color(0xFFA855F7), RoundedCornerShape(20.dp))
                                 .padding(20.dp)
                         ) {
                             Text(
-                                text = "إدارة الرئيسية والصفوف",
+                                text = "إدارة الرئيسية",
                                 color = Color(0xFFFDE68A),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                ToggleChip(
-                                    label = if (showWatchRow) "متابعة المشاهدة: مفعل" else "متابعة المشاهدة: مخفي",
-                                    active = showWatchRow
-                                ) {
-                                    showWatchRow = !showWatchRow
-                                    prefs.edit().putBoolean("show_watch_row", showWatchRow).apply()
-                                }
-                                ToggleChip(
-                                    label = if (showYouTubeRow) "صف YouTube: مفعل" else "صف YouTube: مخفي",
-                                    active = showYouTubeRow
-                                ) {
-                                    showYouTubeRow = !showYouTubeRow
-                                    prefs.edit().putBoolean("show_youtube_row", showYouTubeRow).apply()
-                                }
-                                ToggleChip(
-                                    label = if (showPlayNextRow) "Play Next: مفعل" else "Play Next: مخفي",
-                                    active = showPlayNextRow
-                                ) {
-                                    showPlayNextRow = !showPlayNextRow
-                                    prefs.edit().putBoolean("show_play_next", showPlayNextRow).apply()
-                                }
-                                ToggleChip(
-                                    label = if (showNetflixTab) "Netflix: مفعل" else "Netflix: مخفي",
-                                    active = showNetflixTab
-                                ) {
-                                    showNetflixTab = !showNetflixTab
-                                    prefs.edit().putBoolean("show_netflix", showNetflixTab).apply()
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                DialogButtonSmall(
-                                    text = "منح إذن متابعة المشاهدة (YouTube)",
-                                    accent = Color(0xFF0D9488)
-                                ) {
-                                    openNotificationAccessSettings(context)
-                                }
-                                DialogButtonSmall(
-                                    text = "مسح سجل المشاهدة",
-                                    accent = Color(0xFFB45309)
-                                ) {
-                                    watchPrefs.edit().putString(AlfanarNotificationService.KEY_WATCH_JSON, "[]").apply()
-                                    watchItems = emptyList()
-                                }
-                            }
-
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            if (hiddenApps.isNotEmpty()) {
+                            if (hiddenApps.isEmpty()) {
                                 Text(
-                                    text = "الأيقونات المحذوفة (اضغط لإضافتها):",
+                                    text = "لا توجد تطبيقات محذوفة حالياً.",
+                                    color = Color(0xFFCBD5E1),
+                                    fontSize = 14.sp
+                                )
+                            } else {
+                                Text(
+                                    text = "التطبيقات المحذوفة (اضغط لإرجاعها للرئيسية):",
                                     color = Color.White,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 LazyRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(54.dp),
+                                        .height(56.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(hiddenApps, key = { "hid_${it.packageName}" }) { app ->
-                                        ManageAppChip(
+                                        ManageChip(
                                             label = "＋ ${app.label}",
                                             accent = Color(0xFF16A34A)
                                         ) {
@@ -972,21 +700,21 @@ jobs:
                                         }
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
                             }
 
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "ترتيب الأيقونات الظاهرة (نقل / حذف):",
+                                text = "ترتيب التطبيقات الحالية:",
                                 color = Color.White,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(76.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .height(86.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 items(visibleApps, key = { "vis_${it.packageName}" }) { app ->
                                     Column(
@@ -1003,21 +731,15 @@ jobs:
                                             textAlign = TextAlign.Center
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            ManageAppChip(label = "◀", accent = Color(0xFF2563EB)) {
-                                                moveApp(app, toRight = false)
-                                            }
-                                            ManageAppChip(label = "✕", accent = Color(0xFFDC2626)) {
-                                                hideApp(app)
-                                            }
-                                            ManageAppChip(label = "▶", accent = Color(0xFF2563EB)) {
-                                                moveApp(app, toRight = true)
-                                            }
+                                            SmallActionBtn("▶", Color(0xFF2563EB)) { moveApp(app, 1) }
+                                            SmallActionBtn("✕", Color(0xFFDC2626)) { hideApp(app) }
+                                            SmallActionBtn("◀", Color(0xFF2563EB)) { moveApp(app, -1) }
                                         }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                             DialogButton(text = "إغلاق", accent = Color(0xFF334155)) {
                                 showManageDialog = false
                             }
@@ -1027,40 +749,63 @@ jobs:
             }
         }
 
-        @OptIn(ExperimentalFoundationApi::class)
+        @OptIn(ExperimentalComposeUiApi::class)
         @Composable
-        fun CircularAppCard(
+        fun RemoteAppCard(
             app: AppInfo,
             modifier: Modifier = Modifier,
             onClick: () -> Unit,
             onLongPress: () -> Unit
         ) {
             var focused by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "circleAppScale")
+            var longPressed by remember { mutableStateOf(false) }
+            var pressJob by remember { mutableStateOf<Job?>(null) }
+            val scope = rememberCoroutineScope()
+            val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "cardScale")
 
             Column(
                 modifier = modifier
-                    .width(106.dp)
+                    .width(108.dp)
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .onFocusChanged { focused = it.isFocused }
                     .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown && ev.key == Key.Menu) {
-                            onLongPress()
-                            true
-                        } else {
-                            false
+                        when {
+                            ev.type == KeyEventType.KeyDown && (ev.key == Key.DirectionCenter || ev.key == Key.Enter) -> {
+                                if (ev.nativeKeyEvent.repeatCount == 0) {
+                                    longPressed = false
+                                    pressJob?.cancel()
+                                    pressJob = scope.launch {
+                                        delay(550)
+                                        longPressed = true
+                                        onLongPress()
+                                    }
+                                }
+                                true
+                            }
+                            ev.type == KeyEventType.KeyUp && (ev.key == Key.DirectionCenter || ev.key == Key.Enter) -> {
+                                pressJob?.cancel()
+                                pressJob = null
+                                if (!longPressed) {
+                                    onClick()
+                                }
+                                longPressed = false
+                                true
+                            }
+                            ev.type == KeyEventType.KeyDown && ev.key == Key.Menu -> {
+                                onLongPress()
+                                true
+                            }
+                            else -> false
                         }
                     }
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = onLongPress
-                    )
+                    .focusable()
+                    .clickable(onClick = onClick)
                     .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(74.dp)
                         .clip(CircleShape)
                         .background(Color.White)
                         .border(
@@ -1102,198 +847,59 @@ jobs:
         }
 
         @Composable
-        fun ContinueWatchingCard(item: WatchItem, onClick: () -> Unit) {
+        fun AllAppsSidebarButton(onClick: () -> Unit) {
             var focused by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "watchCardScale")
-            val progressFrac = if (item.maxProgress > 0) {
-                (item.progress.toFloat() / item.maxProgress.toFloat()).coerceIn(0f, 1f)
-            } else 0.25f
+            val scale by animateFloatAsState(if (focused) 1.12f else 1f, label = "allAppsScale")
 
-            Box(
+            Column(
                 modifier = Modifier
-                    .width(224.dp)
-                    .height(126.dp)
+                    .width(96.dp)
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .onFocusChanged { focused = it.isFocused }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1E1B4B))
-                    .border(
-                        width = if (focused) 3.dp else 1.dp,
-                        color = if (focused) Color.White else Color(0x44FFFFFF),
-                        shape = RoundedCornerShape(12.dp)
-                    )
                     .clickable(onClick = onClick)
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (item.thumbBitmap != null) {
-                    Image(
-                        bitmap = item.thumbBitmap,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF1D4ED8), Color(0xFF7C3AED))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "▶",
-                            color = Color(0xCCFFFFFF),
-                            fontSize = 32.sp
-                        )
-                    }
-                }
-
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .height(54.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xDD090D14))
-                            )
-                        )
-                )
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE53935))
+                        .border(
+                            width = if (focused) 3.dp else 0.dp,
+                            color = if (focused) Color.White else Color.Transparent,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = item.title,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "متابعة المشاهدة • ${item.subtitle}",
-                        color = Color(0xFFE2E8F0),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color(0x55FFFFFF))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFrac)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color.White)
-                        )
+                        repeat(3) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                repeat(3) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(RoundedCornerShape(1.5.dp))
+                                            .background(Color.White)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        @Composable
-        fun WatchPlaceholderCard(onGrantClick: () -> Unit) {
-            var focused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .width(260.dp)
-                    .height(126.dp)
-                    .onFocusChanged { focused = it.isFocused }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xAA1E0930))
-                    .border(
-                        width = if (focused) 2.5.dp else 1.dp,
-                        color = if (focused) Color(0xFF60A5FA) else Color(0x55A855F7),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable(onClick = onGrantClick)
-                    .padding(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "تفعيل متابعة مشاهدة YouTube",
-                        color = Color(0xFFFDE68A),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "اضغط هنا لمنح إذن الإشعارات ليلتقط اللانشر الفيديوهات تلقائياً",
-                        color = Color(0xFFDBEAFE),
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
-
-        @Composable
-        fun WatchActionCard(
-            title: String,
-            subtitle: String,
-            colors: List<Color>,
-            onClick: () -> Unit
-        ) {
-            var focused by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "actionCardScale")
-
-            Box(
-                modifier = Modifier
-                    .width(224.dp)
-                    .height(126.dp)
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .onFocusChanged { focused = it.isFocused }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(colors))
-                    .border(
-                        width = if (focused) 3.dp else 1.dp,
-                        color = if (focused) Color.White else Color(0x33FFFFFF),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable(onClick = onClick)
-                    .padding(14.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "YouTube",
-                        color = Color(0xFFFDE047),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Column {
-                        Text(
-                            text = title,
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = subtitle,
-                            color = Color(0xFFE2E8F0),
-                            fontSize = 11.sp,
-                            maxLines = 1
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "جميع التطبيقات",
+                    color = if (focused) Color.White else Color(0xFFE9D5FF),
+                    fontSize = 12.sp,
+                    fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    lineHeight = 14.sp
+                )
             }
         }
 
@@ -1332,6 +938,7 @@ jobs:
         fun TopBarActionButton(
             text: String,
             showGear: Boolean = false,
+            activeHighlight: Boolean = false,
             onClick: () -> Unit
         ) {
             var focused by remember { mutableStateOf(false) }
@@ -1341,7 +948,13 @@ jobs:
                 modifier = Modifier
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(RoundedCornerShape(50))
-                    .background(if (focused) Color(0xFF9333EA) else Color(0x661E0930))
+                    .background(
+                        when {
+                            focused -> Color(0xFF9333EA)
+                            activeHighlight -> Color(0xFF16A34A)
+                            else -> Color(0x661E0930)
+                        }
+                    )
                     .border(
                         width = if (focused) 2.dp else 1.dp,
                         color = if (focused) Color.White else Color(0x55E9D5FF),
@@ -1366,33 +979,24 @@ jobs:
         }
 
         @Composable
-        fun ToggleChip(label: String, active: Boolean, onClick: () -> Unit) {
+        fun SmallActionBtn(symbol: String, accent: Color, onClick: () -> Unit) {
             var focused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        when {
-                            focused -> Color(0xFF9333EA)
-                            active -> Color(0xFF16A34A)
-                            else -> Color(0xFF334155)
-                        }
-                    )
-                    .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(10.dp))
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (focused) accent else accent.copy(alpha = 0.75f))
+                    .border(1.dp, Color.White, CircleShape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = symbol, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
 
         @Composable
-        fun DialogButton(
-            text: String,
-            accent: Color = Color(0xFF7C3AED),
-            onClick: () -> Unit
-        ) {
+        fun DialogButton(text: String, accent: Color = Color(0xFF7C3AED), onClick: () -> Unit) {
             var focused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -1414,29 +1018,7 @@ jobs:
         }
 
         @Composable
-        fun DialogButtonSmall(
-            text: String,
-            accent: Color,
-            onClick: () -> Unit
-        ) {
-            var focused by remember { mutableStateOf(false) }
-            Box(
-                modifier = Modifier
-                    .width(270.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (focused) accent else accent.copy(alpha = 0.75f))
-                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(10.dp))
-                    .onFocusChanged { focused = it.isFocused }
-                    .clickable(onClick = onClick)
-                    .padding(vertical = 9.dp, horizontal = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        @Composable
-        fun ManageAppChip(label: String, accent: Color, onClick: () -> Unit) {
+        fun ManageChip(label: String, accent: Color, onClick: () -> Unit) {
             var focused by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -1477,44 +1059,6 @@ jobs:
             }
         }
 
-        fun openNotificationAccessSettings(context: Context) {
-            try {
-                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
-            } catch (_: Exception) {
-                Toast.makeText(context, "افتح الإعدادات وامنح الوصول للإشعارات", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        fun loadWatchItems(context: Context, prefs: android.content.SharedPreferences): List<WatchItem> {
-            val result = mutableListOf<WatchItem>()
-            try {
-                val raw = prefs.getString(AlfanarNotificationService.KEY_WATCH_JSON, "[]") ?: "[]"
-                val arr = JSONArray(raw)
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val thumbName = obj.optString("thumb")
-                    val bmp = if (thumbName.isNotBlank()) {
-                        val f = File(context.filesDir, thumbName)
-                        if (f.exists()) BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
-                    } else null
-                    result.add(
-                        WatchItem(
-                            packageName = obj.optString("packageName"),
-                            title = obj.optString("title"),
-                            subtitle = obj.optString("subtitle"),
-                            progress = obj.optInt("progress", 0),
-                            maxProgress = obj.optInt("maxProgress", 100),
-                            thumbBitmap = bmp
-                        )
-                    )
-                }
-            } catch (_: Exception) {
-            }
-            return result
-        }
-
         fun loadInstalledApps(context: Context): List<AppInfo> {
             val pm = context.packageManager
             val leanbackIntent = Intent(Intent.ACTION_MAIN, null).apply {
@@ -1532,7 +1076,7 @@ jobs:
             return resolved.map { info ->
                 val iconBitmap = try {
                     info.loadIcon(pm).toBitmap(144, 144).asImageBitmap()
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     null
                 }
                 AppInfo(
@@ -1557,36 +1101,6 @@ jobs:
                 context.startActivity(intent)
             }
         }
-
-        fun launchPackage(context: Context, pkg: String) {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launchIntent)
-            } else {
-                launchPreferredApp(
-                    context,
-                    listOf(
-                        "com.google.android.youtube.tv",
-                        "com.google.android.youtube",
-                        "com.liskovsoft.smarttubetv.beta",
-                        "com.teamsmart.videomanager.tv"
-                    )
-                )
-            }
-        }
-
-        fun launchPreferredApp(context: Context, packages: List<String>) {
-            for (pkg in packages) {
-                val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
-                if (launchIntent != null) {
-                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    context.startActivity(launchIntent)
-                    return
-                }
-            }
-            Toast.makeText(context, "التطبيق غير مثبت على الجهاز", Toast.LENGTH_SHORT).show()
-        }
         EOF
 
     - name: Install Pillow
@@ -1599,9 +1113,14 @@ jobs:
         from PIL import Image, ImageDraw
 
         candidate = None
-        for name in ["icon.png", "icon.jpg", "icon.jpeg", "logo.png", "logo.jpg", "logo.jpeg", "alfanar.png", "alfanar.jpg"]:
-            if os.path.isfile(name):
-                candidate = name
+        preferred = ["icon.png", "icon.jpg", "icon.jpeg", "logo.png", "logo.jpg", "logo.jpeg", "alfanar.png", "alfanar.jpg"]
+        for root, dirs, files in os.walk("."):
+            dirs[:] = [d for d in dirs if d not in (".git", "app", "build", ".gradle")]
+            for p in preferred:
+                if p in files:
+                    candidate = os.path.join(root, p)
+                    break
+            if candidate:
                 break
 
         if candidate:
@@ -1622,8 +1141,6 @@ jobs:
             d.rounded_rectangle([126, 160, size - 126, size - 180], radius=28, outline=(56, 189, 248, 255), width=10)
             d.polygon([(220, 235), (220, 345), (315, 290)], fill=(253, 230, 138, 255))
             d.rectangle([205, size - 115, size - 205, size - 92], fill=(212, 175, 55, 255))
-            d.line([(210, 128), (256, 82)], fill=(212, 175, 55, 255), width=14)
-            d.line([(302, 128), (256, 82)], fill=(212, 175, 55, 255), width=14)
 
         densities = {
             "mipmap-mdpi": 48,
@@ -1641,10 +1158,6 @@ jobs:
         banner = Image.new("RGBA", (320, 180), (24, 6, 38, 255))
         logo_small = sq.resize((130, 130), Image.LANCZOS)
         banner.paste(logo_small, (20, 25), logo_small)
-        bd = ImageDraw.Draw(banner)
-        bd.rounded_rectangle([160, 56, 300, 60], radius=2, fill=(212, 175, 55, 255))
-        bd.rounded_rectangle([160, 72, 270, 75], radius=2, fill=(56, 189, 248, 255))
-        bd.rounded_rectangle([160, 88, 240, 91], radius=2, fill=(147, 197, 253, 255))
         banner.save("app/src/main/res/drawable/ic_banner.png")
         PYEOF
         python3 process_icons.py
@@ -1664,13 +1177,14 @@ jobs:
     - name: Create Release with Direct APK Download
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v7.0-${{ github.run_number }}
-        name: الفنار TV Launcher v7.0 (بناء ${{ github.run_number }})
+        tag_name: v10.0-${{ github.run_number }}
+        name: الفنار TV Launcher v10.0 (بناء ${{ github.run_number }})
         body: |
-          تطبيق الفنار TV Launcher بواجهة Google TV عربية.
-          - أيقونات دائرية مرتبة مثل واجهة الأندرويد TV.
-          - صف متابعة المشاهدة لليوتيوب (عبر إذن الإشعارات).
-          - إمكانية حذف ونقل وإضافة الأيقونات والصفوف (Play Next / Netflix / YouTube).
+          تطبيق الفنار TV Launcher:
+          - حذف الأسطر السفلية الوهمية.
+          - ضغط قصير OK لفتح التطبيق، وضغط مطول OK لفتح النقل والحذف.
+          - زر ترتيب وحذف مباشر بالأعلى.
+          - زر جميع التطبيقات الأحمر 3x3.
           - تحميل مباشر بصيغة APK.
         files: Alfanar-TV-Launcher.apk
         make_latest: true
