@@ -88,8 +88,8 @@ jobs:
                 applicationId = "com.alfanar.tvlauncher"
                 minSdk = 23
                 targetSdk = 35
-                versionCode = 5
-                versionName = "5.0"
+                versionCode = 6
+                versionName = "6.0"
             }
 
             buildTypes {
@@ -517,7 +517,8 @@ jobs:
                 ordered
             }
 
-            var orderedApps by remember { mutableStateOf(initialOrder) }
+            // **الإصلاح 1:** تحويل القائمة إلى MutableList لضمان توافق الأنواع
+            var orderedApps by remember { mutableStateOf(initialOrder.toMutableList()) }
             val visibleApps = orderedApps.filter { it.packageName !in hiddenSet }
             val hiddenApps = orderedApps.filter { it.packageName in hiddenSet }
 
@@ -571,7 +572,7 @@ jobs:
             }
 
             fun saveOrder(newOrder: List<AppInfo>) {
-                orderedApps = newOrder
+                orderedApps = newOrder.toMutableList()
                 prefs.edit().putString("app_order", newOrder.joinToString("|") { it.packageName }).apply()
             }
 
@@ -1662,8 +1663,8 @@ jobs:
     - name: Create Release with Direct APK Download
       uses: softprops/action-gh-release@v2
       with:
-        tag_name: v5.0-${{ github.run_number }}
-        name: الفنار TV Launcher v5.0 (بناء ${{ github.run_number }})
+        tag_name: v6.0-${{ github.run_number }}
+        name: الفنار TV Launcher v6.0 (بناء ${{ github.run_number }})
         body: |
           تطبيق الفنار TV Launcher بواجهة Google TV عربية.
           - أيقونات دائرية مرتبة مثل واجهة الأندرويد TV.
