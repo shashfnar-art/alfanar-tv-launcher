@@ -1,4 +1,4 @@
-name: Build Alfanar TV
+name: Build Alfanar TV Launcher
 on: [push, workflow_dispatch]
 permissions:
   contents: write
@@ -17,6 +17,8 @@ jobs:
       - name: Build APK
         run: |
           mkdir -p app/src/main/java/com/alfanar/launcher app/src/main/res/drawable-nodpi
+
+          # إنشاء أيقونة PNG برمجياً بدون Base64 طويل
           python3 - <<'PY'
           import struct, zlib
 
@@ -135,6 +137,7 @@ jobs:
           public class MainActivity extends Activity {
               LinearLayout root;
               GridLayout grid;
+              TextView tabHome, tabApps;
 
               int dp(int v) {
                   float s = Math.max(0.75f, getResources().getDisplayMetrics().widthPixels / 1280f);
@@ -147,7 +150,7 @@ jobs:
                   t.setTextSize(sz);
                   t.setTextColor(c);
                   t.setGravity(Gravity.CENTER);
-                  t.setPadding(dp(12), dp(14), dp(12), dp(14));
+                  t.setPadding(dp(16), dp(10), dp(16), dp(10));
                   return t;
               }
 
@@ -159,13 +162,29 @@ jobs:
                   return g;
               }
 
-              void fx(View v) {
+              GradientDrawable pillBg(int c) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(c);
+                  g.setCornerRadius(dp(30));
+                  return g;
+              }
+
+              void fx(View v, boolean isPill) {
                   v.setFocusable(true);
                   v.setFocusableInTouchMode(true);
                   v.setOnFocusChangeListener((x, h) -> {
-                      x.animate().scaleX(h ? 1.08f : 1f).scaleY(h ? 1.08f : 1f).setDuration(150).start();
-                      x.setBackground(h ? bg(Color.parseColor("#1E4976"), 14) : bg(Color.parseColor("#132238"), 14));
+                      x.animate().scaleX(h ? 1.06f : 1f).scaleY(h ? 1.06f : 1f).setDuration(150).start();
+                      if (isPill) {
+                          x.setBackground(h ? pillBg(Color.parseColor("#1E4976")) : pillBg(Color.parseColor("#132238")));
+                      } else {
+                          x.setBackground(h ? bg(Color.parseColor("#1E4976"), 14) : bg(Color.parseColor("#132238"), 14));
+                      }
                   });
+              }
+
+              void setActiveTab(TextView active, TextView inactive) {
+                  active.setTextColor(Color.parseColor("#FFD166"));
+                  inactive.setTextColor(Color.parseColor("#8FA3B8"));
               }
 
               void loadApps() {
@@ -185,7 +204,7 @@ jobs:
                       String name = r.loadLabel(pm).toString();
                       TextView card = tv(name, 16, Color.WHITE);
                       card.setBackground(bg(Color.parseColor("#132238"), 14));
-                      fx(card);
+                      fx(card, false);
                       card.setOnClickListener(v -> {
                           Intent launch = pm.getLaunchIntentForPackage(pkg);
                           if (launch != null) startActivity(launch);
@@ -207,21 +226,37 @@ jobs:
                   root.setBackgroundColor(Color.parseColor("#0B1320"));
                   root.setPadding(dp(24), dp(20), dp(24), dp(20));
 
-                  LinearLayout header = new LinearLayout(this);
-                  header.setOrientation(LinearLayout.HORIZONTAL);
-                  header.setGravity(Gravity.CENTER_VERTICAL);
+                  // الشريط العلوي (شكل الكبسولة مثل Google TV)
+                  LinearLayout topBar = new LinearLayout(this);
+                  topBar.setOrientation(LinearLayout.HORIZONTAL);
+                  topBar.setGravity(Gravity.CENTER_VERTICAL);
+                  topBar.setPadding(dp(8), dp(8), dp(8), dp(8));
+                  topBar.setBackground(pillBg(Color.parseColor("#111A26")));
 
-                  TextView title = tv("الفنار TV", 26, Color.parseColor("#FFD166"));
-                  title.setGravity(Gravity.START);
-                  header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                  tabHome = tv("الرئيسية", 16, Color.parseColor("#FFD166"));
+                  tabHome.setBackground(pillBg(Color.parseColor("#132238")));
+                  fx(tabHome, true);
+                  tabHome.setOnClickListener(v -> {
+                      setActiveTab(tabHome, tabApps);
+                      loadApps();
+                  });
+                  topBar.addView(tabHome);
 
-                  TextView refresh = tv("تحديث التطبيقات", 16, Color.WHITE);
-                  refresh.setBackground(bg(Color.parseColor("#1E3A5F"), 10));
-                  fx(refresh);
-                  refresh.setOnClickListener(v -> loadApps());
-                  header.addView(refresh);
+                  tabApps = tv("التطبيقات", 16, Color.parseColor("#8FA3B8"));
+                  tabApps.setBackground(pillBg(Color.parseColor("#132238")));
+                  fx(tabApps, true);
+                  tabApps.setOnClickListener(v -> {
+                      setActiveTab(tabApps, tabHome);
+                      loadApps();
+                  });
+                  topBar.addView(tabApps);
 
-                  root.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                  TextView search = tv("بحث", 16, Color.parseColor("#8FA3B8"));
+                  search.setBackground(pillBg(Color.parseColor("#132238")));
+                  fx(search, true);
+                  topBar.addView(search);
+
+                  root.addView(topBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
                   ScrollView sv = new ScrollView(this);
                   grid = new GridLayout(this);
@@ -239,5 +274,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: alfanar-tv-apk
+          name: alfanar-tv-launcher
           path: app/build/outputs/apk/debug/app-debug.apk
