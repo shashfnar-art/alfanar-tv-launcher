@@ -113,16 +113,16 @@ jobs:
             HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);hs.addView(row);
             hs.setLayoutParams(new LinearLayout.LayoutParams(-1,h+dp(8)));return hs;}
            Bitmap roundIcon(Drawable d){int s=dp(96);Bitmap src=Bitmap.createBitmap(s,s,Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(src);d.setBounds(0,0,s,s);d.draw(cv);Bitmap out=Bitmap.createBitmap(s,s,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(out);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);c.drawCircle(s/2f,s/2f,s/2f,p);p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));c.drawBitmap(src,0,0,p);return out;}
- SharedPreferences prefs(){return getSharedPreferences("alfanar",0);}
- boolean isHidden(ResolveInfo r){return prefs().getString("hidden","").contains(r.activityInfo.packageName+",");}
- void hideApp(ResolveInfo r){prefs().edit().putString("hidden",prefs().getString("hidden","")+r.activityInfo.packageName+",").apply();recreate();}
- void moveApp(ResolveInfo r,int dir){List<ResolveInfo> home=homeApps();int i=home.indexOf(r);int j=i+dir;if(i<0||j<0||j>=home.size())return;Collections.swap(home,i,j);StringBuilder sb=new StringBuilder();for(ResolveInfo x:home)sb.append(x.activityInfo.packageName).append(",");prefs().edit().putString("order",sb.toString()).apply();recreate();}
- List<ResolveInfo> homeApps(){List<ResolveInfo> home=new ArrayList<>();String ord=prefs().getString("order","");
-  for(String p:ord.split(","))for(ResolveInfo r:apps)if(r.activityInfo.packageName.equals(p)&&!isHidden(r)&&!home.contains(r))home.add(r);
-  for(ResolveInfo r:apps)if(!isHidden(r)&&!home.contains(r))home.add(r);return home;}
- void longDlg(final ResolveInfo r){new AlertDialog.Builder(this).setTitle(r.loadLabel(getPackageManager()))
-  .setItems(new String[]{"نقل لليمين","نقل لليسار","حذف من الرئيسية"},(d,w)->{if(w==0)moveApp(r,1);else if(w==1)moveApp(r,-1);else hideApp(r);}).show();}
- void launch(ResolveInfo r){try{Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);i.setComponent(new ComponentName(r.activityInfo.packageName,r.activityInfo.name));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);}catch(Exception e){Toast.makeText(this,"ما اشتغل التطبيق",Toast.LENGTH_SHORT).show();}}
+          SharedPreferences prefs(){return getSharedPreferences("alfanar",0);}
+          boolean isHidden(ResolveInfo r){return prefs().getString("hidden","").contains(r.activityInfo.packageName+",");}
+          void hideApp(ResolveInfo r){prefs().edit().putString("hidden",prefs().getString("hidden","")+r.activityInfo.packageName+",").apply();recreate();}
+          void moveApp(ResolveInfo r,int dir){List<ResolveInfo> home=homeApps();int i=home.indexOf(r);int j=i+dir;if(i<0||j<0||j>=home.size())return;Collections.swap(home,i,j);StringBuilder sb=new StringBuilder();for(ResolveInfo x:home)sb.append(x.activityInfo.packageName).append(",");prefs().edit().putString("order",sb.toString()).apply();recreate();}
+          List<ResolveInfo> homeApps(){List<ResolveInfo> home=new ArrayList<>();String ord=prefs().getString("order","");
+          for(String p:ord.split(","))for(ResolveInfo r:apps)if(r.activityInfo.packageName.equals(p)&&!isHidden(r)&&!home.contains(r))home.add(r);
+          for(ResolveInfo r:apps)if(!isHidden(r)&&!home.contains(r))home.add(r);return home;}
+          void longDlg(final ResolveInfo r){new AlertDialog.Builder(this).setTitle(r.loadLabel(getPackageManager()))
+          .setItems(new String[]{"نقل لليمين","نقل لليسار","حذف من الرئيسية"},(d,w)->{if(w==0)moveApp(r,1);else if(w==1)moveApp(r,-1);else hideApp(r);}).show();}
+          void launch(ResolveInfo r){try{Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);i.setComponent(new ComponentName(r.activityInfo.packageName,r.activityInfo.name));i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);}catch(Exception e){Toast.makeText(this,"ما اشتغل التطبيق",Toast.LENGTH_SHORT).show();}}
            void launchPkg(String... pkgs){for(String p:pkgs){Intent i=getPackageManager().getLaunchIntentForPackage(p);if(i!=null){startActivity(i);return;}}Toast.makeText(this,"نتفليكس مو منصّب",Toast.LENGTH_SHORT).show();}
            void searchDlg(){final EditText et=new EditText(this);et.setHint("اسم التطبيق");
             new AlertDialog.Builder(this).setTitle("بحث").setView(et).setPositiveButton("افتح", (d,i)->{String s=et.getText().toString().trim().toLowerCase();
