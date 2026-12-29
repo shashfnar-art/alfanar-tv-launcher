@@ -1,6 +1,12 @@
 {
+  "autoDetect": true,
+  "cacheServer": false,
   "enabled": true,
-  "version": 1,
+  "etag": "",
+  "hash": "",
+  "parallelCheck": false,
+  "retryFailed": true,
+  "timeoutSeconds": 10,
   "servers": [
     {
       "id": "alfanar1",
