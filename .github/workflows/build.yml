@@ -34,7 +34,7 @@ jobs:
                   applicationId 'com.alfanar.launcher'
                   minSdk 21
                   targetSdk 34
-                  versionCode 24
+                  versionCode 25
                   versionName '22.0'
               }
           }
@@ -69,7 +69,6 @@ jobs:
             LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             root.setPadding(dp(56),dp(26),dp(40),dp(20));frame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);
             LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            TextView dots=tv("● ●\n ●",13,Color.rgb(80,180,255));top.addView(dots);
             View sp=new View(this);top.addView(sp,new LinearLayout.LayoutParams(0,1,1));
             TextView gear=tv("⚙",24,Color.WHITE);gear.setPadding(dp(10),0,dp(10),0);fx(gear);
             gear.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_SETTINGS)));top.addView(gear);
@@ -83,14 +82,8 @@ jobs:
             rail.addView(circle("▦",Color.rgb(230,57,43),Color.WHITE,"التطبيقات",v->showAll()));
             LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);
             body.addView(rows,new LinearLayout.LayoutParams(0,-1,1));
-            rows.addView(appRow(0,10,dp(190),dp(88),true));
-            rows.addView(space(dp(30)));
-            ytRow=new LinearLayout(this);ytRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);hs.addView(ytRow);
-            rows.addView(hs,new LinearLayout.LayoutParams(-1,dp(190)));
-            rows.addView(space(dp(26)));
-            rows.addView(appRow(10,20,dp(250),dp(150),false));
-            loadYt();
+            rows.setGravity(Gravity.CENTER_VERTICAL);
+            rows.addView(appRow(0,30,dp(250),dp(150),false));
            }
            View space(int h){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(1,h));return v;}
            LinearLayout circle(String s,int c,int tc,String label,View.OnClickListener cl){
@@ -108,7 +101,7 @@ jobs:
              ImageView iv=new ImageView(this);iv.setImageBitmap(roundIcon(r.loadIcon(pm)));
              card.addView(iv,new LinearLayout.LayoutParams(dp(banner?44:72),dp(banner?44:72)));
              TextView name=tv(r.loadLabel(pm).toString(),banner?17:15,Color.rgb(30,30,40));name.setSingleLine(true);name.setPadding(dp(8),dp(4),dp(4),0);
-             card.addView(name);fx(card);card.setOnClickListener(v->launch(r));
+             card.addView(name);fx(card);card.setOnClickListener(v->launch(r));card.setOnLongClickListener(v->{longDlg(r);return true;});
              LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(w,h);lp.setMargins(0,0,dp(16),0);row.addView(card,lp);}
             HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);hs.addView(row);
             hs.setLayoutParams(new LinearLayout.LayoutParams(-1,h+dp(8)));return hs;}
@@ -166,10 +159,10 @@ jobs:
           curl -L -o gradle.zip https://services.gradle.org/distributions/gradle-8.7-bin.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v24.apk
+          cp app/build/outputs/apk/debug/app-debug.apk AlfanarTV-v25.apk
       - name: Release APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v24
-          name: تلفزيون الفنار v24
-          files: AlfanarTV-v24.apk
+          tag_name: v25
+          name: تلفزيون الفنار v25
+          files: AlfanarTV-v25.apk
