@@ -1,22 +1,55 @@
 name: Build Alfanar TV
 on: [push, workflow_dispatch]
-permissions: {contents: write}
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v3
-        with: {gradle-version: '8.7'}
+        with:
+          gradle-version: '8.7'
       - name: Build APK
         run: |
-          mkdir -p app/src/main/java/com/alfanar/launcher app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/alfanar/launcher app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          import struct, zlib
+
+          w, h = 108, 108
+          rows = []
+          for y in range(h):
+              row = bytearray([0])
+              for x in range(w):
+                  r, g, b = 13, 27, 42
+                  if 28 <= y <= 82 and abs(x - 54) <= (y - 28) * 0.45:
+                      if not (y > 54 and abs(x - 54) <= (y - 50) * 0.16):
+                          r, g, b = 230, 57, 70
+                  row.extend((r, g, b))
+              rows.append(bytes(row))
+          raw = b''.join(rows)
+
+          def chunk(tag, data):
+              return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+
+          png = (
+              b'\x89PNG\r\n\x1a\n'
+              + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+              + chunk(b'IDAT', zlib.compress(raw))
+              + chunk(b'IEND', b'')
+          )
+          open('app/src/main/res/drawable-nodpi/ic_launcher30.png', 'wb').write(png)
+          PY
+
           cat > settings.gradle <<'EOF1'
           rootProject.name = 'AlfanarTV'
           include ':app'
           EOF1
+
           cat > build.gradle <<'EOF2'
           buildscript {
               repositories {
@@ -34,6 +67,7 @@ jobs:
               }
           }
           EOF2
+
           cat > app/build.gradle <<'EOF3'
           apply plugin: 'com.android.application'
           android {
@@ -52,16 +86,7 @@ jobs:
               }
           }
           EOF3
-          cat > app/src/main/res/drawable/ic_launcher30.xml <<'EOF_ICON'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <path android:fillColor="#0D1B2A" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#E63946" android:pathData="M54,18L30,88h14l6,-18h20l6,18h14L66,18z"/>
-          </vector>
-          EOF_ICON
+
           cat > app/src/main/AndroidManifest.xml <<'EOF4'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -86,6 +111,7 @@ jobs:
               </application>
           </manifest>
           EOF4
+
           cat > app/src/main/java/com/alfanar/launcher/MainActivity.java <<'EOF5'
           package com.alfanar.launcher;
 
@@ -208,6 +234,7 @@ jobs:
               }
           }
           EOF5
+
           gradle assembleDebug --no-daemon
       - name: Upload APK
         uses: actions/upload-artifact@v4
