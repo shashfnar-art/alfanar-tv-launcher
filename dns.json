@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "version": 1,
+  "servers": [
+    {
+      "id": "alfanar1",
+      "name": "Alfanar",
+      "url": "http://vivaanmoj210.site:2052",
+      "enabled": true
+    }
+  ]
+}
